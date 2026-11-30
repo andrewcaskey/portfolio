@@ -1,0 +1,21 @@
+---
+import Row from "../../components/Row.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getPosts, getTagCounts } from "../../lib/posts";
+
+const tags = getTagCounts(await getPosts());
+---
+
+<BaseLayout title="Tags" description="Every topic on the blog, with the posts filed under each.">
+  <h1 class="mb-12 text-3xl leading-tight font-semibold tracking-tight sm:mb-16 sm:text-5xl">All Tags</h1>
+  {
+    tags.map((tag) => (
+      <Row
+        href={`/tags/${tag.slug}/`}
+        title={tag.name}
+        meta={`${tag.count} ${tag.count === 1 ? "post" : "posts"}`}
+        action="View Tag Archive"
+      />
+    ))
+  }
+</BaseLayout>

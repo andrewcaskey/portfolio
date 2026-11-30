@@ -1,0 +1,15 @@
+---
+import Button from "../components/Button.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="Page not found">
+  <section class="mb-16 flex flex-col items-start gap-8 sm:mb-24">
+    <h1 class="text-3xl leading-tight font-semibold tracking-tight sm:text-5xl">Page not found</h1>
+    <p>That page doesn't exist, or it moved when this site was rebuilt.</p>
+    <div class="flex flex-wrap gap-4">
+      <Button href="/">Home</Button>
+      <Button href="/blog/">Blog</Button>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,145 +1,68 @@
-# Portfolio Blog Runbook
+# Blog Publishing Runbook
 
-How to add, update, or remove blog posts on andrewcaskey.com.
+One site, one repo: **andrewcaskey.com**, built with Astro, hosted on GitHub Pages.
 
-## Architecture
+| | |
+|---|---|
+| Repo | `~/lanes/andrewcaskey/portfolio` (`git@github-personal:andrewcaskey/portfolio.git`) |
+| Posts | `src/content/blog/<slug>.md` |
+| Tag list | `src/data/tags.ts` |
+| Live branch | `gh-pages` (written by `npm run deploy`) |
+| DNS | Cloudflare, A records to GitHub Pages; domain set by `public/CNAME` |
 
-The portfolio is a React app (Create React App) deployed to GitHub Pages via the `gh-pages` branch.
+## Add a post
 
-Blog posts are:
+1. Create `src/content/blog/<slug>.md`. The file name is the URL: `my-post.md` → `/blog/my-post/`.
+2. Start it with frontmatter, then write the post in markdown. Don't repeat the title as a `# H1`; the page adds it.
 
-1. **Markdown files** in `public/blogs/{slug}.md`
-2. **Metadata entries** in `src/portfolio.js` under `blogSection.posts[]`
+   ```markdown
+   ---
+   title: "Post title"
+   description: "One or two sentences. Shown in lists, the RSS feed and link previews."
+   date: 2026-12-01
+   tags: ["SRE", "Kubernetes"]
+   ---
 
-At runtime, `BlogPostPage.js` fetches `/blogs/{slug}.md` and renders it with `react-markdown` + `remark-gfm` (supports tables, strikethrough, etc).
+   First paragraph…
+   ```
 
-The blog list page (`BlogListPage.js`) reads the `posts` array from `portfolio.js` and renders cards with category filtering.
+3. Preview with `npm run dev`, then publish (see below).
 
-## File Locations
+Optional frontmatter:
 
-```
-portfolio/
-├── public/blogs/              ← Markdown post files go here
-│   ├── machine-native-web.md
-│   ├── linux-namespaces-container-isolation.md
-│   ├── docker-from-the-ground-up.md
-│   ├── agentic-web-security.md
-│   └── getting-started-with-opentelemetry.md
-├── src/
-│   ├── portfolio.js           ← Blog metadata (blogSection.posts[])
-│   └── pages/blog/
-│       ├── BlogListPage.js    ← Blog index page with category filter
-│       ├── BlogListPage.css
-│       ├── BlogPostPage.js    ← Single post renderer (fetches .md)
-│       └── BlogPostPage.css
-└── CNAME                      ← andrewcaskey.com
-```
+- `draft: true` — keeps the post out of the site until removed.
+- `series: "Docker Deep Dive"` and `seriesOrder: 3` — groups posts into a numbered series with links between the parts.
 
-## Adding a New Blog Post
+## Tags
 
-### Step 1: Create the Markdown file
+- A post needs at least one tag and can have several.
+- Tags must come from `src/data/tags.ts`. A tag that isn't listed (or is misspelled) fails the build with an error naming the post.
+- To add a new tag, add a line to that file.
+- A tag appears on `/tags/` and gets its own page at `/tags/<slug>/` as soon as one post uses it. The slug is the tag lowercased with spaces and symbols turned into dashes (`CI/CD` → `ci-cd`).
 
-```bash
-# From the portfolio root
-touch public/blogs/my-new-post.md
-```
+## Update or delete a post
 
-Write your post in standard Markdown (GFM supported — tables, code blocks, etc). The file name IS the slug used in the URL: `andrewcaskey.com/blog/my-new-post`.
+- Update: edit the markdown file and publish.
+- Delete: remove the file and publish. Its URL will then return the 404 page.
+- Don't rename a published file unless you want its URL to change.
 
-**Do NOT include frontmatter** — this is plain Markdown, not Astro/Jekyll. Start with `# Title`.
-
-### Step 2: Add metadata to portfolio.js
-
-Open `src/portfolio.js` and add an entry to the `posts` array inside `blogSection`. Posts are displayed in array order (first = newest), so add new posts at the **top** of the array.
-
-```js
-const blogSection = {
-  title: "Blog",
-  subtitle: "Thoughts on observability, infrastructure, and engineering.",
-  externalBlog: {
-    label: "Read more on my SRE blog",
-    url: "https://sre.andrewcaskey.com",
-  },
-  posts: [
-    {
-      slug: "my-new-post", // Must match filename (without .md)
-      title: "My New Post Title",
-      date: "2026-11-15", // YYYY-MM-DD format
-      category: "AI", // Used for filter tabs
-      series: null, // Or "Series Name" for multi-part
-      seriesOrder: null, // Or 1, 2, 3... for series ordering
-      description: "One-line summary shown on the blog list card.",
-    },
-    // ... existing posts
-  ],
-};
-```
-
-**Category taxonomy** (defined in `BlogListPage.js` line 14):
-
-- Observability, Docker, AWS, Cloudflare, AI
-- New categories appear automatically if you use a new string
-
-### Step 3: Build and deploy
+## Publish
 
 ```bash
-# Test locally
-npm start
-# Visit http://localhost:3000/blog and http://localhost:3000/blog/my-new-post
-
-# Deploy to GitHub Pages
-npm run deploy
+npm run build      # must pass
+git add -A && git commit -m "Add post: <title>"
+git push
+npm run deploy     # builds and pushes dist/ to gh-pages; live in about a minute
 ```
 
-`npm run deploy` runs `react-scripts build` then `gh-pages -b gh-pages -d build --dotfiles`, pushing the `build/` directory to the `gh-pages` branch.
-
-## Updating an Existing Post
-
-1. Edit the `.md` file in `public/blogs/`
-2. If title/date/description changed, update the matching entry in `src/portfolio.js`
-3. `npm run deploy`
-
-## Deleting a Post
-
-1. Delete the `.md` file from `public/blogs/`
-2. Remove the entry from `blogSection.posts[]` in `src/portfolio.js`
-3. `npm run deploy`
-
-## Deploying
-
-### GitHub Pages (primary)
-
-```bash
-npm run deploy
-```
-
-### Cloudflare Pages (alternative)
-
-```bash
-npm run deploy:cloudflare
-# Requires: npx wrangler login (first time)
-```
+`git push` saves the source; only `npm run deploy` changes the live site.
 
 ## Troubleshooting
 
-| Problem                     | Fix                                                                           |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| Post shows "Post not found" | Slug in portfolio.js doesn't match filename in public/blogs/                  |
-| Blog posts 404 on GH Pages  | Ensure `.nojekyll` exists in public/ (prevents Jekyll processing)             |
-| New category not showing    | It auto-appears; check spelling matches exactly                               |
-| Tables not rendering        | Ensure remark-gfm is installed (it is in current package.json)                |
-| Images in posts             | Put images in `public/blogs/images/` and reference as `/blogs/images/foo.png` |
-
-## Quick Reference
-
-```bash
-# Add a post (two files to touch):
-vim public/blogs/my-slug.md          # Write the content
-vim src/portfolio.js                   # Add metadata entry at top of posts[]
-
-# Deploy:
-npm run deploy
-
-# Verify:
-# https://andrewcaskey.com/blog/my-slug
-```
+| Symptom | Fix |
+|---|---|
+| Build fails with "Invalid enum value … received 'X'" | Tag `X` isn't in `src/data/tags.ts`. Fix the spelling or add it. |
+| Build fails with "data does not match collection schema" | A required frontmatter field (`title`, `description`, `date`, `tags`) is missing or malformed. |
+| Post doesn't appear | Check for `draft: true`, and that the file is in `src/content/blog/` with a `.md` extension. |
+| Custom domain drops after deploy | `public/CNAME` must contain `andrewcaskey.com`. |
+| Site returns 404 for everything | GitHub repo → Settings → Pages must serve the `gh-pages` branch. |

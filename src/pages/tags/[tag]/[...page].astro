@@ -1,0 +1,31 @@
+---
+import type { GetStaticPaths, Page } from "astro";
+import Pagination from "../../../components/Pagination.astro";
+import PostRow from "../../../components/PostRow.astro";
+import { site } from "../../../data/site";
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { getPosts, getTagCounts, type Post } from "../../../lib/posts";
+
+export const getStaticPaths = (async ({ paginate }) => {
+  const posts = await getPosts();
+  return getTagCounts(posts).flatMap((tag) =>
+    paginate(
+      posts.filter((post) => (post.data.tags as string[]).includes(tag.name)),
+      { params: { tag: tag.slug }, props: { name: tag.name }, pageSize: site.postsPerPage },
+    ),
+  );
+}) satisfies GetStaticPaths;
+
+const { page, name } = Astro.props as { page: Page<Post>; name: string };
+---
+
+<BaseLayout title={`Posts tagged "${name}"`} description={`Every post tagged ${name}.`}>
+  <h1 class="mb-12 text-3xl leading-tight font-semibold tracking-tight sm:mb-16 sm:text-5xl">
+    Posts Tagged &ldquo;{name}&rdquo;
+  </h1>
+  {page.data.map((post) => <PostRow post={post} />)}
+  <Pagination page={page} />
+  <p class="mb-16 text-sm sm:mb-24">
+    <a class="decoration-1 underline-offset-4 hover:underline" href="/tags/">&larr; All tags</a>
+  </p>
+</BaseLayout>

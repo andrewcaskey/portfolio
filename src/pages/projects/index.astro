@@ -1,0 +1,22 @@
+---
+import { getCollection } from "astro:content";
+import Row from "../../components/Row.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+const projects = (await getCollection("projects")).sort((a, b) => a.data.order - b.data.order);
+---
+
+<BaseLayout title="Projects" description="Open-source projects in infrastructure, observability and automation.">
+  <h1 class="mb-12 text-3xl leading-tight font-semibold tracking-tight sm:mb-16 sm:text-5xl">Projects</h1>
+  {
+    projects.map((project) => (
+      <Row
+        href={`/projects/${project.id}/`}
+        title={project.data.title}
+        meta={project.data.stack.join(" · ")}
+        text={project.data.description}
+        action="View Project"
+      />
+    ))
+  }
+</BaseLayout>

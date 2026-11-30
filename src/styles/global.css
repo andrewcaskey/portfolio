@@ -1,0 +1,93 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* One typeface for the whole site. To change it, swap the @import above and this name. */
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-muted: var(--muted);
+}
+
+:root {
+  --ink: #171717;
+  --paper: #f2f1ec;
+  --muted: #eae9e1;
+  color-scheme: light;
+}
+
+.dark {
+  --ink: #f2f1ec;
+  --paper: #171717;
+  --muted: #242424;
+  color-scheme: dark;
+}
+
+html {
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss03";
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Long-form text: everything follows the two theme colours. */
+.prose {
+  --tw-prose-body: var(--ink);
+  --tw-prose-headings: var(--ink);
+  --tw-prose-lead: var(--ink);
+  --tw-prose-links: var(--ink);
+  --tw-prose-bold: var(--ink);
+  --tw-prose-counters: var(--ink);
+  --tw-prose-bullets: var(--ink);
+  --tw-prose-hr: color-mix(in srgb, var(--ink) 25%, transparent);
+  --tw-prose-quotes: var(--ink);
+  --tw-prose-quote-borders: var(--ink);
+  --tw-prose-captions: var(--ink);
+  --tw-prose-code: var(--ink);
+  --tw-prose-th-borders: var(--ink);
+  --tw-prose-td-borders: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+
+.prose :where(h1, h2, h3, h4) {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.prose :where(a) {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.prose :where(a):hover {
+  text-decoration-style: dashed;
+}
+
+.prose :where(code)::before,
+.prose :where(code)::after {
+  content: none;
+}
+
+.prose :where(:not(pre) > code) {
+  background: var(--muted);
+  border-radius: 0.25rem;
+  padding: 0.15em 0.35em;
+  font-weight: 500;
+}
+
+.prose :where(pre) {
+  background: var(--muted) !important;
+  border-radius: 0.5rem;
+}
+
+.prose :where(table) {
+  display: block;
+  overflow-x: auto;
+}
+
+.dark .astro-code,
+.dark .astro-code span {
+  color: var(--shiki-dark) !important;
+}

@@ -1,0 +1,35 @@
+---
+import { getCollection, render, type CollectionEntry } from "astro:content";
+import Button from "../../components/Button.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+export async function getStaticPaths() {
+  const projects = await getCollection("projects");
+  return projects.map((project) => ({ params: { slug: project.id }, props: { project } }));
+}
+
+interface Props {
+  project: CollectionEntry<"projects">;
+}
+
+const { project } = Astro.props;
+const { Content } = await render(project);
+---
+
+<BaseLayout title={project.data.title} description={project.data.description}>
+  <article class="mb-16 sm:mb-24">
+    <header class="mb-8">
+      <h1 class="text-3xl leading-tight font-semibold tracking-tight sm:text-5xl sm:leading-tight">
+        {project.data.title}
+      </h1>
+      {project.data.stack.length > 0 && <div class="mt-4 text-sm">{project.data.stack.join(" · ")}</div>}
+    </header>
+    <div class="prose sm:prose-lg max-w-none">
+      <Content />
+    </div>
+    <div class="mt-8 flex flex-wrap gap-4 sm:mt-12">
+      <Button href={project.data.repo} external>View on GitHub</Button>
+      <Button href="/projects/">All Projects</Button>
+    </div>
+  </article>
+</BaseLayout>

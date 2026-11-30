@@ -1,0 +1,20 @@
+---
+import Row from "./Row.astro";
+import { formatDate, type Post } from "../lib/posts";
+
+interface Props {
+  post: Post;
+  heading?: "h2" | "h3";
+}
+
+const { post, heading } = Astro.props;
+---
+
+<Row
+  href={`/blog/${post.id}/`}
+  title={post.data.title}
+  meta={formatDate(post.data.date)}
+  text={post.data.description}
+  action="Read Post"
+  heading={heading}
+/>

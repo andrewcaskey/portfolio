@@ -1,0 +1,47 @@
+---
+import { getCollection } from "astro:content";
+import Button from "../components/Button.astro";
+import PostRow from "../components/PostRow.astro";
+import Row from "../components/Row.astro";
+import { site } from "../data/site";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getPosts } from "../lib/posts";
+
+const posts = (await getPosts()).slice(0, site.postsPerPage);
+const projects = (await getCollection("projects")).sort((a, b) => a.data.order - b.data.order);
+---
+
+<BaseLayout>
+  <section class="mb-16 flex w-full flex-col gap-8 sm:mb-24">
+    <h1 class="text-3xl leading-tight font-semibold tracking-tight sm:text-5xl sm:leading-tight">{site.headline}</h1>
+    <div class="prose sm:prose-lg max-w-none">
+      {site.bio.map((paragraph) => <p>{paragraph}</p>)}
+    </div>
+    <div class="flex flex-wrap gap-4">
+      <Button href="/about/">About Me</Button>
+      <Button href={site.resume}>Resume</Button>
+    </div>
+  </section>
+
+  <section class="mb-16 sm:mb-24">
+    <h2 class="mb-12 text-xl font-medium sm:mb-16 sm:text-2xl">Projects</h2>
+    {
+      projects.map((project) => (
+        <Row
+          href={`/projects/${project.id}/`}
+          title={project.data.title}
+          text={project.data.description}
+          action="View Project"
+          heading="h3"
+        />
+      ))
+    }
+    <Button href="/projects/">View All Projects</Button>
+  </section>
+
+  <section class="mb-16 sm:mb-24">
+    <h2 class="mb-12 text-xl font-medium sm:mb-16 sm:text-2xl">Writing</h2>
+    {posts.map((post) => <PostRow post={post} heading="h3" />)}
+    <Button href="/blog/">View All Posts</Button>
+  </section>
+</BaseLayout>

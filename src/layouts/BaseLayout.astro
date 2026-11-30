@@ -1,0 +1,138 @@
+---
+import "../styles/global.css";
+import { site } from "../data/site";
+
+interface Props {
+  title?: string;
+  description?: string;
+  type?: "website" | "article";
+}
+
+const { title, description = site.description, type = "website" } = Astro.props;
+const pageTitle = title ? `${title} · ${site.name}` : site.name;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const path = Astro.url.pathname;
+const isCurrent = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+
+// Drop a photo at src/assets/avatar.(jpg|png|webp) to replace the monogram.
+const avatars = import.meta.glob<{ default: ImageMetadata }>("../assets/avatar.{jpg,jpeg,png,webp}", {
+  eager: true,
+});
+const avatar = Object.values(avatars)[0]?.default;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="application/rss+xml" href="/rss.xml" title={`${site.name} — RSS`} />
+    <meta property="og:type" content={type} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:site_name" content={site.name} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={description} />
+    <script is:inline>
+      (() => {
+        const saved = localStorage.getItem("theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script>
+  </head>
+  <body class="bg-paper text-ink">
+    <div class="flex min-h-screen flex-col px-4 md:px-8">
+      <nav class="pt-4 pb-12 sm:pb-20 md:pt-8" aria-label="Primary navigation">
+        <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4">
+          <ul class="flex flex-wrap gap-x-6 gap-y-1">
+            {
+              site.nav.map((link) => (
+                <li>
+                  <a
+                    class:list={[
+                      "py-1 decoration-1 underline-offset-4 hover:underline",
+                      isCurrent(link.href) && "underline",
+                    ]}
+                    href={link.href}
+                    aria-current={isCurrent(link.href) ? "page" : undefined}
+                  >
+                    {link.text}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+          <button
+            id="theme-toggle"
+            class="-mr-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center"
+            aria-label="Change color scheme"
+          >
+            <svg class="h-4 w-4 fill-current" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="8"></circle>
+            </svg>
+          </button>
+        </div>
+      </nav>
+
+      <header class="mx-auto mb-12 flex w-full max-w-3xl items-center gap-4 sm:mb-16">
+        <a href="/" aria-label={`${site.name} — home`}>
+          {
+            avatar ? (
+              <img
+                src={avatar.src}
+                alt={site.name}
+                width="80"
+                height="80"
+                class="aspect-square w-16 rounded-full object-cover sm:w-20"
+              />
+            ) : (
+              <span class="border-ink flex aspect-square w-16 items-center justify-center rounded-full border text-xl font-semibold tracking-tight sm:w-20 sm:text-2xl">
+                {site.initials}
+              </span>
+            )
+          }
+        </a>
+        <div class="grow">
+          <p class="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">{site.name}</p>
+          <p class="mt-1 text-sm leading-tight">{site.role}</p>
+        </div>
+      </header>
+
+      <main class="mx-auto w-full max-w-3xl grow">
+        <slot />
+      </main>
+
+      <footer class="mx-auto w-full max-w-3xl border-t border-dashed border-ink pt-10 pb-12 text-sm sm:pt-12 sm:pb-16">
+        <div class="mb-4 flex flex-wrap gap-x-6 gap-y-1">
+          {site.footer.map((link) => <a class="decoration-1 underline-offset-4 hover:underline" href={link.href}>{link.text}</a>)}
+        </div>
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex flex-wrap gap-x-6 gap-y-1">
+            {
+              site.social.map((link) => (
+                <a class="decoration-1 underline-offset-4 hover:underline" href={link.href} target="_blank" rel="noopener">
+                  {link.text}
+                </a>
+              ))
+            }
+          </div>
+          <p>&copy; {new Date().getFullYear()} {site.name}. All rights reserved.</p>
+        </div>
+      </footer>
+    </div>
+    <script is:inline>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+---
+import type { GetStaticPaths, Page } from "astro";
+import Pagination from "../../components/Pagination.astro";
+import PostRow from "../../components/PostRow.astro";
+import { site } from "../../data/site";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getPosts, type Post } from "../../lib/posts";
+
+export const getStaticPaths = (async ({ paginate }) => {
+  return paginate(await getPosts(), { pageSize: site.postsPerPage });
+}) satisfies GetStaticPaths;
+
+const { page } = Astro.props as { page: Page<Post> };
+---
+
+<BaseLayout title="Blog" description="Writing on SRE, observability, containers, security and AI.">
+  <h1 class="mb-12 text-3xl leading-tight font-semibold tracking-tight sm:mb-16 sm:text-5xl">Blog Archive</h1>
+  {page.data.map((post) => <PostRow post={post} />)}
+  <Pagination page={page} />
+</BaseLayout>

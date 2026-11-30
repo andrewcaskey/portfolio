@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    circle { fill: #171717 } text { fill: #f2f1ec }
+    @media (prefers-color-scheme: dark) { circle { fill: #f2f1ec } text { fill: #171717 } }
+  </style>
+  <circle cx="32" cy="32" r="32"/>
+  <text x="32" y="41" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="26" font-weight="600" letter-spacing="-1">AC</text>
+</svg>
