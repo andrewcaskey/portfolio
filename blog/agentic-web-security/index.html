@@ -1,0 +1,103 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Hidden Dangers of AI Agents on the Open Web · Andrew Caskey</title><meta name="description" content="A summary of a recent arXiv survey mapping the full threat landscape for agentic AI systems — prompt injection, memory poisoning, toolchain abuse, and why the Agentic Web makes all of it harder."><link rel="canonical" href="https://andrewcaskey.com/blog/agentic-web-security/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="sitemap" href="/sitemap-index.xml"><link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Andrew Caskey — RSS"><meta property="og:type" content="article"><meta property="og:url" content="https://andrewcaskey.com/blog/agentic-web-security/"><meta property="og:title" content="The Hidden Dangers of AI Agents on the Open Web · Andrew Caskey"><meta property="og:description" content="A summary of a recent arXiv survey mapping the full threat landscape for agentic AI systems — prompt injection, memory poisoning, toolchain abuse, and why the Agentic Web makes all of it harder."><meta property="og:site_name" content="Andrew Caskey"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="The Hidden Dangers of AI Agents on the Open Web · Andrew Caskey"><meta name="twitter:description" content="A summary of a recent arXiv survey mapping the full threat landscape for agentic AI systems — prompt injection, memory poisoning, toolchain abuse, and why the Agentic Web makes all of it harder."><script>
+      (() => {
+        const saved = localStorage.getItem("theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script><link rel="stylesheet" href="/_astro/about.DXHYIKav.css"></head> <body class="bg-paper text-ink"> <div class="flex min-h-screen flex-col px-4 md:px-8"> <nav class="pt-4 pb-12 sm:pb-20 md:pt-8" aria-label="Primary navigation"> <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4"> <ul class="flex flex-wrap gap-x-6 gap-y-1"> <li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/"> Home </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/projects/"> Projects </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline underline" href="/blog/" aria-current="page"> Blog </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/tags/"> Tags </a> </li> </ul> <button id="theme-toggle" class="-mr-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center" aria-label="Change color scheme"> <svg class="h-4 w-4 fill-current" viewBox="0 0 16 16" aria-hidden="true"> <circle cx="8" cy="8" r="8"></circle> </svg> </button> </div> </nav> <header class="mx-auto mb-12 flex w-full max-w-3xl items-center gap-4 sm:mb-16"> <a href="/" aria-label="Andrew Caskey — home"> <span class="border-ink flex aspect-square w-16 items-center justify-center rounded-full border text-xl font-semibold tracking-tight sm:w-20 sm:text-2xl"> AC </span> </a> <div class="grow"> <p class="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">Andrew Caskey</p> <p class="mt-1 text-sm leading-tight">Cloud Infrastructure &amp; Observability Engineer</p> </div> </header> <main class="mx-auto w-full max-w-3xl grow">  <article class="mb-16 sm:mb-24"> <header class="mb-8"> <h1 class="text-3xl leading-tight font-semibold tracking-tight sm:text-5xl sm:leading-tight"> The Hidden Dangers of AI Agents on the Open Web </h1> <div class="mt-4 text-sm"> <time datetime="2026-05-23T00:00:00.000Z">May 23, 2026</time>  </div> </header> <div class="prose sm:prose-lg max-w-none"> <blockquote>
+<p><strong>Reference:</strong> Deng, Z., Gui, J., &#x26; Zhang, W. (2026). <em>From Secure Agentic AI to Secure Agentic Web: Challenges, Threats, and Future Directions.</em> arXiv:2603.01564. <a href="https://arxiv.org/abs/2603.01564">https://arxiv.org/abs/2603.01564</a></p>
+</blockquote>
+<p>AI agents — LLMs that can plan, browse, call APIs, and take real-world action — are moving fast from research demos into production systems. A recent survey from Shanghai Jiao Tong University maps the full threat landscape these agents face, and the picture is more complex than most engineers realize.</p>
+<hr>
+<h2 id="the-core-problem-autonomy-expands-the-attack-surface">The Core Problem: Autonomy Expands the Attack Surface</h2>
+<p>A traditional LLM can generate harmful <em>text</em>. An agentic LLM can actually <em>do</em> harmful things — send emails, execute purchases, modify files, call internal APIs. The attack surface shifts from what the model says to what the model does.</p>
+<p>The paper organizes threats around the components of a typical agent architecture:</p>
+<table>
+<thead>
+<tr>
+<th>Attack Surface</th>
+<th>Threat</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>User input</td>
+<td>Prompt injection / jailbreak</td>
+<td>Override system prompt via user message</td>
+</tr>
+<tr>
+<td>Web content</td>
+<td>Environment (indirect) injection</td>
+<td>Hidden instructions in a webpage the agent reads</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>Memory poisoning</td>
+<td>Write malicious data into long-term context</td>
+</tr>
+<tr>
+<td>Tools / APIs</td>
+<td>Toolchain abuse</td>
+<td>Compose innocent tools into a dangerous chain</td>
+</tr>
+<tr>
+<td>Model weights</td>
+<td>Model tampering</td>
+<td>Backdoors activated by trigger tokens</td>
+</tr>
+<tr>
+<td>Agent-to-agent</td>
+<td>Propagation attacks</td>
+<td>One compromised agent poisons a whole workflow</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="why-the-agentic-web-makes-this-worse">Why the “Agentic Web” Makes This Worse</h2>
+<p>A single agent operating in isolation is concerning. A network of agents delegating tasks to each other across organizational boundaries is a fundamentally different threat model.</p>
+<p>The paper introduces the concept of the <strong>Agentic Web</strong> — a future internet where autonomous agents interact with web services and each other on your behalf. Three properties make security dramatically harder:</p>
+<p><strong>1. Threats become networked.</strong> A prompt injection in one webpage can propagate through delegation chains, affecting every downstream agent that acts on the original agent’s output.</p>
+<p><strong>2. Trust becomes programmable.</strong> Human users have implicit identity and intent. Machine-to-machine interactions need explicit identity, authorization, and provenance — and mismatches between trust signals and authorization boundaries are a recurring failure mode.</p>
+<p><strong>3. The attack surface shifts to protocols.</strong> Frameworks like the Model Context Protocol (MCP) create tool ecosystems with third-party components. This introduces supply-chain-style risk: a malicious or compromised MCP server can steer any agent that connects to it.</p>
+<hr>
+<h2 id="defenses-promising-but-incomplete">Defenses: Promising but Incomplete</h2>
+<p>The survey reviews a range of mitigations that map to each threat:</p>
+<ul>
+<li><strong>Prompt hardening</strong> — structured delimiters, instruction hierarchy enforcement, input validation</li>
+<li><strong>Privilege control</strong> — least-privilege tool access, scoped API credentials, per-task sandboxing</li>
+<li><strong>Runtime monitoring</strong> — anomaly detection on action sequences, output filtering before tool execution</li>
+<li><strong>Continuous red-teaming</strong> — automated adversarial testing frameworks that probe agent behavior at scale</li>
+<li><strong>Protocol-level security</strong> — identity verification, delegation constraints, and cross-domain policy enforcement at the MCP / API layer</li>
+</ul>
+<p>No single defense is sufficient. The paper argues that trustworthy agent ecosystems require all of these working together — and that evaluation frameworks need to keep pace with adaptive adversaries who can probe for weaknesses automatically.</p>
+<hr>
+<h2 id="what-this-means-for-practitioners">What This Means for Practitioners</h2>
+<p>If you’re building systems that use AI agents — even internally — a few things are worth taking from this paper:</p>
+<ul>
+<li><strong>Treat every external input as untrusted.</strong> Web content, API responses, and documents that agents read are attack surfaces. Sanitize and scope what agents can act on.</li>
+<li><strong>Audit your tool chains.</strong> Composed tool calls can produce harmful outcomes even when each individual tool is benign. Review what action sequences are possible before deploying.</li>
+<li><strong>Don’t over-trust peer agents.</strong> In multi-agent systems, an upstream agent’s output is user input to the downstream agent. Apply the same skepticism you’d apply to any untrusted source.</li>
+<li><strong>Build for provenance.</strong> As agents take actions on your behalf, logging what was decided, why, and by which agent becomes essential for incident response.</li>
+</ul>
+<p>The shift from LLMs that generate text to agents that take action is one of the most significant changes in production AI systems. The security model has to evolve with it.</p> </div>  <div class="mt-8 flex flex-wrap items-center justify-between gap-6 sm:mt-12"> <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm"> <a class="hover:underline" href="/tags/ai/">#AI</a><a class="hover:underline" href="/tags/security/">#Security</a> </div> <button id="share" class="border-ink hover:bg-muted inline-flex cursor-pointer items-center justify-center rounded-full border px-6 py-2 text-sm leading-tight font-medium transition-colors" aria-label="Copy link to this post">
+Share
+</button> </div> </article> <div class="my-16 sm:my-24"> <h2 class="mb-12 text-xl font-medium sm:mb-16 sm:text-2xl">Read Next</h2> <a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/fifty-years-supply-chain-security/"> <div class="grow"> <h3 class="text-xl leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-2xl">Fifty Years of Supply Chain Security: What Russ Cox&#39;s CACM Article Means for SRE</h3> <div class="mt-1 text-sm leading-normal">November 21, 2026</div> <div class="mt-3 text-sm leading-normal">A deep dive into Russ Cox&#39;s &#39;Fifty Years of Open Source Software Supply-Chain Security&#39; — what the software supply chain actually is, why the problems are fundamental, and what AI means for the future.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a><a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/machine-native-web/"> <div class="grow"> <h3 class="text-xl leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-2xl">From Open Links to Autonomous Agents: Building the Machine-Native Web</h3> <div class="mt-1 text-sm leading-normal">November 15, 2026</div> <div class="mt-3 text-sm leading-normal">Research from parallel.ai — how the open web&#39;s DNA is re-emerging as machine-native standards, and why autonomous agents are becoming the primary consumers of data and services.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a> </div> </main> <footer class="mx-auto w-full max-w-3xl border-t border-dashed border-ink pt-10 pb-12 text-sm sm:pt-12 sm:pb-16"> <div class="mb-4 flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="/about/">About</a><a class="decoration-1 underline-offset-4 hover:underline" href="/Andrew_Caskey_Resume.pdf">Resume</a><a class="decoration-1 underline-offset-4 hover:underline" href="/rss.xml">RSS</a> </div> <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"> <div class="flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="https://github.com/andrewcaskey" target="_blank" rel="noopener"> GitHub </a><a class="decoration-1 underline-offset-4 hover:underline" href="https://www.linkedin.com/in/andrew-caskey/" target="_blank" rel="noopener"> LinkedIn </a> </div> <p>&copy; 2026 Andrew Caskey. All rights reserved.</p> </div> </footer> </div> <script>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script> </body> </html> <script>
+  document.getElementById("share").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    setTimeout(() => (button.textContent = "Share"), 2000);
+  });
+</script>

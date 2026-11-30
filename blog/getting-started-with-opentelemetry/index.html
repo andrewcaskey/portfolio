@@ -1,0 +1,194 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Getting Started with OpenTelemetry in Go · Andrew Caskey</title><meta name="description" content="A practical guide to instrumenting Go services with OpenTelemetry — structured logging with slog, Prometheus metrics, distributed tracing, and correlating all three signals."><link rel="canonical" href="https://andrewcaskey.com/blog/getting-started-with-opentelemetry/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="sitemap" href="/sitemap-index.xml"><link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Andrew Caskey — RSS"><meta property="og:type" content="article"><meta property="og:url" content="https://andrewcaskey.com/blog/getting-started-with-opentelemetry/"><meta property="og:title" content="Getting Started with OpenTelemetry in Go · Andrew Caskey"><meta property="og:description" content="A practical guide to instrumenting Go services with OpenTelemetry — structured logging with slog, Prometheus metrics, distributed tracing, and correlating all three signals."><meta property="og:site_name" content="Andrew Caskey"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Getting Started with OpenTelemetry in Go · Andrew Caskey"><meta name="twitter:description" content="A practical guide to instrumenting Go services with OpenTelemetry — structured logging with slog, Prometheus metrics, distributed tracing, and correlating all three signals."><script>
+      (() => {
+        const saved = localStorage.getItem("theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script><link rel="stylesheet" href="/_astro/about.DXHYIKav.css"></head> <body class="bg-paper text-ink"> <div class="flex min-h-screen flex-col px-4 md:px-8"> <nav class="pt-4 pb-12 sm:pb-20 md:pt-8" aria-label="Primary navigation"> <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4"> <ul class="flex flex-wrap gap-x-6 gap-y-1"> <li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/"> Home </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/projects/"> Projects </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline underline" href="/blog/" aria-current="page"> Blog </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/tags/"> Tags </a> </li> </ul> <button id="theme-toggle" class="-mr-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center" aria-label="Change color scheme"> <svg class="h-4 w-4 fill-current" viewBox="0 0 16 16" aria-hidden="true"> <circle cx="8" cy="8" r="8"></circle> </svg> </button> </div> </nav> <header class="mx-auto mb-12 flex w-full max-w-3xl items-center gap-4 sm:mb-16"> <a href="/" aria-label="Andrew Caskey — home"> <span class="border-ink flex aspect-square w-16 items-center justify-center rounded-full border text-xl font-semibold tracking-tight sm:w-20 sm:text-2xl"> AC </span> </a> <div class="grow"> <p class="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">Andrew Caskey</p> <p class="mt-1 text-sm leading-tight">Cloud Infrastructure &amp; Observability Engineer</p> </div> </header> <main class="mx-auto w-full max-w-3xl grow">  <article class="mb-16 sm:mb-24"> <header class="mb-8"> <h1 class="text-3xl leading-tight font-semibold tracking-tight sm:text-5xl sm:leading-tight"> Getting Started with OpenTelemetry in Go </h1> <div class="mt-4 text-sm"> <time datetime="2026-04-10T00:00:00.000Z">April 10, 2026</time>  </div> </header> <div class="prose sm:prose-lg max-w-none"> <p>OpenTelemetry (OTel) is the open standard for collecting telemetry data from your applications. Before it existed, every observability vendor had its own SDK. Switching providers meant rewriting instrumentation. OTel solves this with a vendor-neutral API and SDK layer — you instrument once, and swap exporters without touching application code.</p>
+<p>In this post I’ll walk through instrumenting a Go service with all three primary signals: structured logs, Prometheus metrics, and distributed traces — and then show how to correlate them.</p>
+<hr>
+<h2 id="the-five-signals">The Five Signals</h2>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>What it answers</th>
+<th>OTel covers?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Logs</td>
+<td>What happened and when</td>
+<td>Yes (via <code>otelslog</code> bridge)</td>
+</tr>
+<tr>
+<td>Metrics</td>
+<td>How often / how fast</td>
+<td>Yes (SDK metrics)</td>
+</tr>
+<tr>
+<td>Traces</td>
+<td>Why it’s slow / where it failed</td>
+<td>Yes (core use case)</td>
+</tr>
+<tr>
+<td>Profiles</td>
+<td>Which code consumes CPU/memory</td>
+<td>No — use <code>pprof</code></td>
+</tr>
+<tr>
+<td>RUM</td>
+<td>What the user actually experienced</td>
+<td>No — use browser SDK</td>
+</tr>
+</tbody>
+</table>
+<p>For most backend services, logs + metrics + traces get you 90% of the way there. Profiles and RUM you add when you need them.</p>
+<hr>
+<h2 id="structured-logging-with-slog--otel-bridge">Structured Logging with <code>slog</code> + OTel Bridge</h2>
+<p>Go 1.21 ships <code>log/slog</code> as the standard structured logger. On its own it’s great. Pair it with the <code>otelslog</code> bridge and your logs automatically carry <code>trace_id</code> and <code>span_id</code> — so you can jump from a log line straight to the trace in Grafana Tempo.</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="go"><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">import</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> (</span></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">    "</span><span style="color:#6F42C1;--shiki-dark:#B392F0">log/slog</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">    "</span><span style="color:#6F42C1;--shiki-dark:#B392F0">os</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">    "</span><span style="color:#6F42C1;--shiki-dark:#B392F0">go.opentelemetry.io/contrib/bridges/otelslog</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">func</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> initLogger</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#E36209;--shiki-dark:#FFAB70">tp</span><span style="color:#D73A49;--shiki-dark:#F97583"> *</span><span style="color:#6F42C1;--shiki-dark:#B392F0">sdktrace</span><span style="color:#24292E;--shiki-dark:#E1E4E8">.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">TracerProvider</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) </span><span style="color:#D73A49;--shiki-dark:#F97583">*</span><span style="color:#6F42C1;--shiki-dark:#B392F0">slog</span><span style="color:#24292E;--shiki-dark:#E1E4E8">.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">Logger</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D">    // otelslog bridge forwards slog records into OTel log pipeline</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    otelHandler </span><span style="color:#D73A49;--shiki-dark:#F97583">:=</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> otelslog.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">NewHandler</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"my-service"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, otelslog.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">WithTracerProvider</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(tp))</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">    return</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> slog.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">New</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(otelHandler)</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
+<p>Then use it normally:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="go"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">logger.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">InfoContext</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(ctx, </span><span style="color:#032F62;--shiki-dark:#9ECBFF">"order processed"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    slog.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">String</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"order_id"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, orderID),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    slog.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">Int</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"item_count"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, count),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">)</span></span></code></pre>
+<p>The <code>ctx</code> carries the active span — the bridge extracts <code>trace_id</code> and <code>span_id</code> automatically.</p>
+<hr>
+<h2 id="prometheus-metrics--histograms-not-summaries">Prometheus Metrics — Histograms, Not Summaries</h2>
+<p>For latency, use histograms. Summaries sound simpler but they compute quantiles client-side and <strong>can’t be aggregated across instances</strong> — a p99 from two pods can’t be combined into a fleet p99. Histograms aggregate correctly in Prometheus and Grafana.</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="go"><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">import</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> (</span></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">    "</span><span style="color:#6F42C1;--shiki-dark:#B392F0">github.com/prometheus/client_golang/prometheus</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">    "</span><span style="color:#6F42C1;--shiki-dark:#B392F0">github.com/prometheus/client_golang/prometheus/promauto</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">var</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> requestDuration </span><span style="color:#D73A49;--shiki-dark:#F97583">=</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> promauto.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">NewHistogramVec</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">    prometheus</span><span style="color:#24292E;--shiki-dark:#E1E4E8">.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">HistogramOpts</span><span style="color:#24292E;--shiki-dark:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        Name:    </span><span style="color:#032F62;--shiki-dark:#9ECBFF">"http_request_duration_seconds"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        Help:    </span><span style="color:#032F62;--shiki-dark:#9ECBFF">"HTTP request latency."</span><span style="color:#24292E;--shiki-dark:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        Buckets: prometheus.DefBuckets, </span><span style="color:#6A737D;--shiki-dark:#6A737D">// 5ms–10s; tune for your SLO</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    },</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    []</span><span style="color:#D73A49;--shiki-dark:#F97583">string</span><span style="color:#24292E;--shiki-dark:#E1E4E8">{</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"method"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#032F62;--shiki-dark:#9ECBFF">"route"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#032F62;--shiki-dark:#9ECBFF">"status"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">},</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D">// In your handler:</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">timer </span><span style="color:#D73A49;--shiki-dark:#F97583">:=</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> prometheus.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">NewTimer</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(prometheus.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">ObserverFunc</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#D73A49;--shiki-dark:#F97583">func</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#E36209;--shiki-dark:#FFAB70">d</span><span style="color:#D73A49;--shiki-dark:#F97583"> float64</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) {</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    requestDuration.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">WithLabelValues</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(r.Method, route, strconv.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">Itoa</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(status)).</span><span style="color:#6F42C1;--shiki-dark:#B392F0">Observe</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(d)</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">}))</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">defer</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> timer.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">ObserveDuration</span><span style="color:#24292E;--shiki-dark:#E1E4E8">()</span></span></code></pre>
+<p>Expose metrics via <code>promhttp</code>:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="go"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">http.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">Handle</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"/metrics"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, promhttp.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">Handler</span><span style="color:#24292E;--shiki-dark:#E1E4E8">())</span></span></code></pre>
+<hr>
+<h2 id="distributed-tracing-with-the-otel-sdk">Distributed Tracing with the OTel SDK</h2>
+<p>Set up a tracer provider that exports to any OTLP-compatible backend (Grafana Tempo, Jaeger, Honeycomb, Dynatrace, etc.):</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="go"><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">import</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> (</span></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">    "</span><span style="color:#6F42C1;--shiki-dark:#B392F0">go.opentelemetry.io/otel</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">    "</span><span style="color:#6F42C1;--shiki-dark:#B392F0">go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">    "</span><span style="color:#6F42C1;--shiki-dark:#B392F0">go.opentelemetry.io/otel/sdk/resource</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    sdktrace </span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span><span style="color:#6F42C1;--shiki-dark:#B392F0">go.opentelemetry.io/otel/sdk/trace</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    semconv </span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span><span style="color:#6F42C1;--shiki-dark:#B392F0">go.opentelemetry.io/otel/semconv/v1.21.0</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">func</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> initTracer</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#E36209;--shiki-dark:#FFAB70">ctx</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> context</span><span style="color:#24292E;--shiki-dark:#E1E4E8">.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">Context</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) (</span><span style="color:#D73A49;--shiki-dark:#F97583">*</span><span style="color:#6F42C1;--shiki-dark:#B392F0">sdktrace</span><span style="color:#24292E;--shiki-dark:#E1E4E8">.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">TracerProvider</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#D73A49;--shiki-dark:#F97583">error</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) {</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    exp, err </span><span style="color:#D73A49;--shiki-dark:#F97583">:=</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> otlptracehttp.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">New</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(ctx,</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        otlptracehttp.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">WithEndpoint</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"localhost:4318"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        otlptracehttp.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">WithInsecure</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    )</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">    if</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> err </span><span style="color:#D73A49;--shiki-dark:#F97583">!=</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> nil</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">        return</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> nil</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, err</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    tp </span><span style="color:#D73A49;--shiki-dark:#F97583">:=</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> sdktrace.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">NewTracerProvider</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        sdktrace.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">WithBatcher</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(exp),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        sdktrace.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">WithResource</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(resource.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">NewWithAttributes</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">            semconv.SchemaURL,</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">            semconv.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">ServiceName</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"my-service"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">            semconv.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">ServiceVersion</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"1.0.0"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        )),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    )</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    otel.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">SetTracerProvider</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(tp)</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">    return</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> tp, </span><span style="color:#005CC5;--shiki-dark:#79B8FF">nil</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
+<p>Add manual spans for business logic:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="go"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">tracer </span><span style="color:#D73A49;--shiki-dark:#F97583">:=</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> otel.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">Tracer</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"my-service"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">func</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> processOrder</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#E36209;--shiki-dark:#FFAB70">ctx</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> context</span><span style="color:#24292E;--shiki-dark:#E1E4E8">.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">Context</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#E36209;--shiki-dark:#FFAB70">orderID</span><span style="color:#D73A49;--shiki-dark:#F97583"> string</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) </span><span style="color:#D73A49;--shiki-dark:#F97583">error</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    ctx, span </span><span style="color:#D73A49;--shiki-dark:#F97583">:=</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> tracer.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">Start</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(ctx, </span><span style="color:#032F62;--shiki-dark:#9ECBFF">"process-order"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        trace.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">WithAttributes</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">            attribute.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">String</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"order.id"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, orderID),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        ),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    )</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">    defer</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> span.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">End</span><span style="color:#24292E;--shiki-dark:#E1E4E8">()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">    if</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> err </span><span style="color:#D73A49;--shiki-dark:#F97583">:=</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> doWork</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(ctx, orderID); err </span><span style="color:#D73A49;--shiki-dark:#F97583">!=</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> nil</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        span.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">RecordError</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(err)</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        span.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">SetStatus</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(codes.Error, err.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">Error</span><span style="color:#24292E;--shiki-dark:#E1E4E8">())</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">        return</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> err</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">    return</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> nil</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
+<p>Pass <code>ctx</code> through your call stack — OTel uses it to propagate trace context across goroutines and service boundaries.</p>
+<hr>
+<h2 id="correlating-signals--exemplars">Correlating Signals — Exemplars</h2>
+<p>Exemplars are data points attached to a Prometheus metric observation that carry a <code>trace_id</code>. In Grafana, this lets you click on a spike in your latency histogram and jump directly to a representative trace.</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="go"><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">import</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> (</span></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">    "</span><span style="color:#6F42C1;--shiki-dark:#B392F0">github.com/prometheus/client_golang/prometheus</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">    "</span><span style="color:#6F42C1;--shiki-dark:#B392F0">go.opentelemetry.io/otel/trace</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D">// Observe with exemplar</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">spanCtx </span><span style="color:#D73A49;--shiki-dark:#F97583">:=</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> trace.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">SpanFromContext</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(ctx).</span><span style="color:#6F42C1;--shiki-dark:#B392F0">SpanContext</span><span style="color:#24292E;--shiki-dark:#E1E4E8">()</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">if</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> spanCtx.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">IsValid</span><span style="color:#24292E;--shiki-dark:#E1E4E8">() {</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    requestDuration.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">WithLabelValues</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(method, route, status).(</span><span style="color:#6F42C1;--shiki-dark:#B392F0">prometheus</span><span style="color:#24292E;--shiki-dark:#E1E4E8">.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">ExemplarObserver</span><span style="color:#24292E;--shiki-dark:#E1E4E8">).</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">        ObserveWithExemplar</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(duration, </span><span style="color:#6F42C1;--shiki-dark:#B392F0">prometheus</span><span style="color:#24292E;--shiki-dark:#E1E4E8">.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">Labels</span><span style="color:#24292E;--shiki-dark:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">            "trace_id"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: spanCtx.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">TraceID</span><span style="color:#24292E;--shiki-dark:#E1E4E8">().</span><span style="color:#6F42C1;--shiki-dark:#B392F0">String</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">        })</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
+<p>Enable exemplar storage in Prometheus (<code>--enable-feature=exemplar-storage</code>) and wire up Grafana’s Tempo datasource link — then your metrics → traces correlation is one click.</p>
+<hr>
+<h2 id="definition-of-done">Definition of Done</h2>
+<p>Before calling instrumentation complete on a service, verify:</p>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled> Every inbound HTTP/gRPC request creates a root span with <code>http.method</code>, <code>http.route</code>, <code>http.status_code</code></li>
+<li class="task-list-item"><input type="checkbox" disabled> Outbound calls (DB, HTTP, queue) are wrapped in child spans</li>
+<li class="task-list-item"><input type="checkbox" disabled> Errors call <code>span.RecordError(err)</code> and set <code>codes.Error</code></li>
+<li class="task-list-item"><input type="checkbox" disabled> <code>log/slog</code> is wired through <code>otelslog</code> bridge — logs carry <code>trace_id</code></li>
+<li class="task-list-item"><input type="checkbox" disabled> Latency histogram exists and uses meaningful bucket boundaries for your SLO</li>
+<li class="task-list-item"><input type="checkbox" disabled> <code>/metrics</code> endpoint is scraped by Prometheus</li>
+<li class="task-list-item"><input type="checkbox" disabled> OTLP traces reach your backend (check for spans in Tempo/Jaeger)</li>
+<li class="task-list-item"><input type="checkbox" disabled> At least one exemplar per histogram verified in Grafana</li>
+</ul>
+<hr>
+<p>Once traces are flowing and correlated with logs and metrics, issues that used to take hours to diagnose become obvious in seconds. The investment in instrumentation pays back the first time a p99 spike leads you directly to a slow database query via one Grafana click.</p> </div>  <div class="mt-8 flex flex-wrap items-center justify-between gap-6 sm:mt-12"> <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm"> <a class="hover:underline" href="/tags/observability/">#Observability</a><a class="hover:underline" href="/tags/opentelemetry/">#OpenTelemetry</a><a class="hover:underline" href="/tags/golang/">#Golang</a> </div> <button id="share" class="border-ink hover:bg-muted inline-flex cursor-pointer items-center justify-center rounded-full border px-6 py-2 text-sm leading-tight font-medium transition-colors" aria-label="Copy link to this post">
+Share
+</button> </div> </article> <div class="my-16 sm:my-24"> <h2 class="mb-12 text-xl font-medium sm:mb-16 sm:text-2xl">Read Next</h2> <a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/principles-of-sre/"> <div class="grow"> <h3 class="text-xl leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-2xl">The Principles of Site Reliability Engineering: Why Each One Earns Its Place</h3> <div class="mt-1 text-sm leading-normal">November 17, 2026</div> <div class="mt-3 text-sm leading-normal">A deep dive into the seven principles from Part II of the Google SRE book — what each one says, why it&#39;s included, and how they connect into a coherent operating philosophy.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a><a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/fifty-years-supply-chain-security/"> <div class="grow"> <h3 class="text-xl leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-2xl">Fifty Years of Supply Chain Security: What Russ Cox&#39;s CACM Article Means for SRE</h3> <div class="mt-1 text-sm leading-normal">November 21, 2026</div> <div class="mt-3 text-sm leading-normal">A deep dive into Russ Cox&#39;s &#39;Fifty Years of Open Source Software Supply-Chain Security&#39; — what the software supply chain actually is, why the problems are fundamental, and what AI means for the future.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a> </div> </main> <footer class="mx-auto w-full max-w-3xl border-t border-dashed border-ink pt-10 pb-12 text-sm sm:pt-12 sm:pb-16"> <div class="mb-4 flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="/about/">About</a><a class="decoration-1 underline-offset-4 hover:underline" href="/Andrew_Caskey_Resume.pdf">Resume</a><a class="decoration-1 underline-offset-4 hover:underline" href="/rss.xml">RSS</a> </div> <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"> <div class="flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="https://github.com/andrewcaskey" target="_blank" rel="noopener"> GitHub </a><a class="decoration-1 underline-offset-4 hover:underline" href="https://www.linkedin.com/in/andrew-caskey/" target="_blank" rel="noopener"> LinkedIn </a> </div> <p>&copy; 2026 Andrew Caskey. All rights reserved.</p> </div> </footer> </div> <script>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script> </body> </html> <script>
+  document.getElementById("share").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    setTimeout(() => (button.textContent = "Share"), 2000);
+  });
+</script>

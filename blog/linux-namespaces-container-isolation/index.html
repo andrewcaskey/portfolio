@@ -1,0 +1,196 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux Namespaces: The Building Blocks of Container Isolation · Andrew Caskey</title><meta name="description" content="A ground-up walkthrough of the seven Linux namespace types — PID, NET, MNT, UTS, IPC, USER, and TIME — and how Docker uses them to isolate every container."><link rel="canonical" href="https://andrewcaskey.com/blog/linux-namespaces-container-isolation/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="sitemap" href="/sitemap-index.xml"><link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Andrew Caskey — RSS"><meta property="og:type" content="article"><meta property="og:url" content="https://andrewcaskey.com/blog/linux-namespaces-container-isolation/"><meta property="og:title" content="Linux Namespaces: The Building Blocks of Container Isolation · Andrew Caskey"><meta property="og:description" content="A ground-up walkthrough of the seven Linux namespace types — PID, NET, MNT, UTS, IPC, USER, and TIME — and how Docker uses them to isolate every container."><meta property="og:site_name" content="Andrew Caskey"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Linux Namespaces: The Building Blocks of Container Isolation · Andrew Caskey"><meta name="twitter:description" content="A ground-up walkthrough of the seven Linux namespace types — PID, NET, MNT, UTS, IPC, USER, and TIME — and how Docker uses them to isolate every container."><script>
+      (() => {
+        const saved = localStorage.getItem("theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script><link rel="stylesheet" href="/_astro/about.DXHYIKav.css"></head> <body class="bg-paper text-ink"> <div class="flex min-h-screen flex-col px-4 md:px-8"> <nav class="pt-4 pb-12 sm:pb-20 md:pt-8" aria-label="Primary navigation"> <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4"> <ul class="flex flex-wrap gap-x-6 gap-y-1"> <li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/"> Home </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/projects/"> Projects </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline underline" href="/blog/" aria-current="page"> Blog </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/tags/"> Tags </a> </li> </ul> <button id="theme-toggle" class="-mr-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center" aria-label="Change color scheme"> <svg class="h-4 w-4 fill-current" viewBox="0 0 16 16" aria-hidden="true"> <circle cx="8" cy="8" r="8"></circle> </svg> </button> </div> </nav> <header class="mx-auto mb-12 flex w-full max-w-3xl items-center gap-4 sm:mb-16"> <a href="/" aria-label="Andrew Caskey — home"> <span class="border-ink flex aspect-square w-16 items-center justify-center rounded-full border text-xl font-semibold tracking-tight sm:w-20 sm:text-2xl"> AC </span> </a> <div class="grow"> <p class="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">Andrew Caskey</p> <p class="mt-1 text-sm leading-tight">Cloud Infrastructure &amp; Observability Engineer</p> </div> </header> <main class="mx-auto w-full max-w-3xl grow">  <article class="mb-16 sm:mb-24"> <header class="mb-8"> <h1 class="text-3xl leading-tight font-semibold tracking-tight sm:text-5xl sm:leading-tight"> Linux Namespaces: The Building Blocks of Container Isolation </h1> <div class="mt-4 text-sm"> <time datetime="2026-05-31T00:00:00.000Z">May 31, 2026</time> <span>  
+&middot; Docker Deep Dive, part 2 of 2 </span> </div> </header> <div class="prose sm:prose-lg max-w-none"> <blockquote>
+<p><strong>Reference:</strong> <a href="https://towardsdev.com/demystifying-container-isolation-namespaces-and-control-groups-explained-632b293f007e">Demystifying Container Isolation: Namespaces and Control Groups Explained</a></p>
+</blockquote>
+<hr>
+<p>In part 1 we watched <code>docker run</code> pass through <code>dockerd → containerd → runc</code> and end with a <code>clone()</code> syscall. The flags on that <code>clone()</code> call are what make a container a container. They’re called <strong>namespaces</strong>, and they’re a Linux kernel feature with nothing Docker-specific about them.</p>
+<hr>
+<h2 id="what-is-a-namespace">What Is a Namespace?</h2>
+<p>A Linux namespace wraps a global system resource and presents each process (or group of processes) with its own isolated view of that resource. From inside the namespace, you see a complete world. From outside, you see nothing — or a different complete world.</p>
+<p>The concept is simple: take something the kernel normally shares across all processes (the process table, the network stack, the filesystem hierarchy) and make it per-namespace instead of global.</p>
+<p>You can inspect namespaces directly:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># List all namespaces on the host</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">lsns</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># See the namespaces a specific process belongs to</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ls</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -la</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /proc/</span><span style="color:#D73A49;--shiki-dark:#F97583">&#x3C;</span><span style="color:#032F62;--shiki-dark:#9ECBFF">pi</span><span style="color:#24292E;--shiki-dark:#E1E4E8">d</span><span style="color:#D73A49;--shiki-dark:#F97583">></span><span style="color:#032F62;--shiki-dark:#9ECBFF">/ns/</span></span></code></pre>
+<p>Each entry in <code>/proc/&#x3C;pid>/ns/</code> is a symlink pointing to a namespace inode. Two processes in the same namespace point to the same inode.</p>
+<hr>
+<h2 id="the-seven-namespace-types">The Seven Namespace Types</h2>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th><code>clone()</code> flag</th>
+<th>What it isolates</th>
+<th>Docker creates by default?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PID</td>
+<td><code>CLONE_NEWPID</code></td>
+<td>Process ID number space</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>NET</td>
+<td><code>CLONE_NEWNET</code></td>
+<td>Network interfaces, routes, ports</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>MNT</td>
+<td><code>CLONE_NEWNS</code></td>
+<td>Mount points, filesystem view</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>UTS</td>
+<td><code>CLONE_NEWUTS</code></td>
+<td>Hostname, NIS domain name</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>IPC</td>
+<td><code>CLONE_NEWIPC</code></td>
+<td>System V IPC, POSIX message queues</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>USER</td>
+<td><code>CLONE_NEWUSER</code></td>
+<td>UID/GID mappings</td>
+<td>No (opt-in)</td>
+</tr>
+<tr>
+<td>TIME</td>
+<td><code>CLONE_NEWTIME</code></td>
+<td>Boot and monotonic clocks</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h3 id="pid-namespace--process-isolation">PID Namespace — Process Isolation</h3>
+<p>In a new PID namespace, the first process created gets PID 1. It sees a completely separate process tree. Processes outside the namespace are invisible. Signals from parent PID namespaces can still cross the boundary (<code>SIGKILL</code> always works from the host), but the container process has no knowledge of the host’s PID space.</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># On the host, find the host PID of nginx in a container:</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> inspect</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --format</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> '{{.State.Pid}}'</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> my-nginx</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># e.g., 18432</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># That PID 18432 on the host is PID 1 inside the container.</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># Check:</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">cat</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /proc/18432/status</span><span style="color:#D73A49;--shiki-dark:#F97583"> |</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> grep</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> NSpid</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># NSpid: 18432  1</span></span></code></pre>
+<p>The two-column output shows host PID and namespace PID. The container process thinks it’s PID 1.</p>
+<hr>
+<h3 id="net-namespace--network-isolation">NET Namespace — Network Isolation</h3>
+<p>Each container gets its own network stack: loopback interface, ethernet interface (<code>eth0</code>), routing table, iptables rules, and port number space. Two containers can both bind to port 8080 because their port spaces don’t overlap.</p>
+<p>Docker connects the container’s <code>eth0</code> to a virtual ethernet pair (<code>veth</code>) bridged to <code>docker0</code> on the host. From inside the container, you see only <code>lo</code> and <code>eth0</code>. From the host, you see <code>docker0</code> and a <code>vethXXXXXX</code> per container.</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># Inside a container</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ip</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> link</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> show</span><span style="color:#6A737D;--shiki-dark:#6A737D">   # lo and eth0 only</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># On the host</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ip</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> link</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> show</span><span style="color:#6A737D;--shiki-dark:#6A737D">   # lo, eth0, docker0, veth&#x3C;hash>, ...</span></span></code></pre>
+<p>Port publishing (<code>-p 8080:80</code>) works by adding an iptables DNAT rule on the host that rewrites packets before they enter the container’s NET namespace.</p>
+<hr>
+<h3 id="mnt-namespace--filesystem-isolation">MNT Namespace — Filesystem Isolation</h3>
+<p>The MNT namespace controls what the process sees when it looks at the filesystem. Docker creates a new MNT namespace and then calls <code>pivot_root()</code> (an older version used <code>chroot</code>) to swap the container’s root directory to the merged image layers.</p>
+<p>After <code>pivot_root()</code>, <code>/</code> inside the container is the image’s rootfs. The host’s <code>/</code> is inaccessible unless explicitly bind-mounted.</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># On the host, see the container's mounts</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">cat</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /proc/18432/mounts</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># Or inspect via nsenter:</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">nsenter</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --target</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 18432</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --mount</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> findmnt</span></span></code></pre>
+<p>Volumes are just bind mounts added to the MNT namespace: <code>mount --bind /host/path /container/path</code>.</p>
+<hr>
+<h3 id="uts-namespace--hostname-isolation">UTS Namespace — Hostname Isolation</h3>
+<p>UTS (Unix Time-sharing System) namespaces isolate the hostname and NIS domain name. That’s it. Docker uses <code>--hostname</code> to set the hostname inside the container’s UTS namespace without touching the host’s hostname.</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> run</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --hostname</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> my-service</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> alpine</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> hostname</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># my-service</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">hostname</span><span style="color:#6A737D;--shiki-dark:#6A737D">  # on the host, unchanged</span></span></code></pre>
+<hr>
+<h3 id="ipc-namespace--inter-process-communication-isolation">IPC Namespace — Inter-Process Communication Isolation</h3>
+<p>IPC namespaces isolate System V IPC primitives (semaphores, message queues, shared memory segments) and POSIX message queues. Processes in different IPC namespaces can’t communicate via these mechanisms.</p>
+<p>In practice this matters for multi-process applications that use shared memory — they need to be in the same IPC namespace, which is why <code>docker run --ipc=container:&#x3C;name></code> exists.</p>
+<hr>
+<h3 id="user-namespace--uidgid-isolation">USER Namespace — UID/GID Isolation</h3>
+<p>USER namespaces are the most powerful and the most complex. They let you map UIDs inside the container to different UIDs on the host. The common use case: the container’s root (UID 0) maps to an unprivileged user on the host (e.g., UID 100000). The process thinks it’s root; the host disagrees.</p>
+<p>Docker doesn’t enable USER namespaces by default because they interact with many kernel subsystems in subtle ways. Rootless Docker (<code>dockerd</code> running as a non-root user) uses them extensively.</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># With rootless Docker or --userns-remap, inspect the mapping:</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">cat</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /proc/18432/uid_map</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># 0  100000  65536</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># Container UID 0 → host UID 100000, for 65536 UIDs</span></span></code></pre>
+<hr>
+<h3 id="time-namespace--clock-isolation-linux-56">TIME Namespace — Clock Isolation (Linux 5.6+)</h3>
+<p>TIME namespaces, added in Linux 5.6, allow each namespace to have its own offsets for the boot-time and monotonic clocks. The wall clock (CLOCK_REALTIME) is shared — you can’t give a container a different wall time without affecting the host.</p>
+<p>Docker doesn’t currently create TIME namespaces. The feature is available in <code>unshare</code> and directly via <code>clone()</code> if you need per-container clock offsets (useful for testing time-dependent code or simulation).</p>
+<hr>
+<h2 id="observing-namespace-membership">Observing Namespace Membership</h2>
+<p>Two processes in the same namespace point to the same namespace inode. You can verify this directly:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># Start a container</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> run</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -d</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --name</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> demo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> nginx</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># Get host PID</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">PID</span><span style="color:#D73A49;--shiki-dark:#F97583">=</span><span style="color:#24292E;--shiki-dark:#E1E4E8">$(</span><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> inspect</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --format</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> '{{.State.Pid}}'</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> demo</span><span style="color:#24292E;--shiki-dark:#E1E4E8">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># Compare host process and container process namespaces</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ls</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -la</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /proc/1/ns/</span><span style="color:#6A737D;--shiki-dark:#6A737D">        # init (host namespaces)</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ls</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -la</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /proc/</span><span style="color:#24292E;--shiki-dark:#E1E4E8">$PID</span><span style="color:#032F62;--shiki-dark:#9ECBFF">/ns/</span><span style="color:#6A737D;--shiki-dark:#6A737D">     # nginx container namespaces</span></span></code></pre>
+<p>The inodes will differ for <code>pid</code>, <code>net</code>, <code>mnt</code>, <code>uts</code>, <code>ipc</code>. They’ll match for <code>user</code> (unless rootless) and <code>time</code>.</p>
+<hr>
+<h2 id="hands-on-creating-namespaces-without-docker">Hands-On: Creating Namespaces Without Docker</h2>
+<p><code>unshare</code> is the userspace tool for creating new namespaces. This shows exactly what Docker does, minus the orchestration:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># Create a new PID + MNT namespace and start a shell</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">sudo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> unshare</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --pid</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --fork</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --mount-proc</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /bin/bash</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># Inside: you're PID 1, and you see only your process</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ps</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> aux</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># PID   USER     COMMAND</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D">#   1   root     /bin/bash</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D">#   2   root     ps aux</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># Exit returns you to the host</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">exit</span></span></code></pre>
+<p>Breaking down the flags:</p>
+<ul>
+<li><code>--pid</code> — new PID namespace</li>
+<li><code>--fork</code> — required for PID namespaces; unshare forks so the child can be PID 1</li>
+<li><code>--mount-proc</code> — remounts <code>/proc</code> in the new MNT namespace so <code>ps</code> works correctly</li>
+</ul>
+<p>Add <code>--net</code> and you get network isolation too. Add <code>--user</code> and <code>--map-root-user</code> and you can do this without <code>sudo</code>.</p>
+<p>To enter an existing namespace (what <code>docker exec</code> does internally):</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">sudo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> nsenter</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --target</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> $PID </span><span style="color:#005CC5;--shiki-dark:#79B8FF">--pid</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --net</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --mount</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /bin/bash</span></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D"># You're now inside the container's namespaces, from the host</span></span></code></pre>
+<hr>
+<h2 id="where-namespaces-end">Where Namespaces End</h2>
+<p>Namespaces control <strong>visibility</strong>. A process in a new PID namespace can’t see the host’s processes. A process in a new NET namespace can’t see the host’s network interfaces. Isolation from the perspective of what you can observe.</p>
+<p>What namespaces don’t control: <strong>resource consumption</strong>. A container with a new PID namespace can still fork-bomb the host. A container with a new NET namespace can still saturate the host’s physical NIC. Visibility isolation and resource isolation are separate problems.</p>
+<p>The second half of container isolation — resource limits — is handled by <strong>control groups (cgroups)</strong>. That’s part 3.</p> </div> <aside class="bg-muted mt-10 rounded-lg p-6 text-sm"> <p class="mb-2 font-semibold">Docker Deep Dive</p> <ol class="list-inside list-decimal space-y-1"> <li> <a class="underline decoration-1 underline-offset-4" href="/blog/docker-from-the-ground-up/"> Docker from the Ground Up: A Hierarchical View </a> </li><li> <span>Linux Namespaces: The Building Blocks of Container Isolation (this post)</span> </li> </ol> </aside> <div class="mt-8 flex flex-wrap items-center justify-between gap-6 sm:mt-12"> <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm"> <a class="hover:underline" href="/tags/docker/">#Docker</a><a class="hover:underline" href="/tags/containers/">#Containers</a><a class="hover:underline" href="/tags/linux/">#Linux</a><a class="hover:underline" href="/tags/security/">#Security</a> </div> <button id="share" class="border-ink hover:bg-muted inline-flex cursor-pointer items-center justify-center rounded-full border px-6 py-2 text-sm leading-tight font-medium transition-colors" aria-label="Copy link to this post">
+Share
+</button> </div> </article> <div class="my-16 sm:my-24"> <h2 class="mb-12 text-xl font-medium sm:mb-16 sm:text-2xl">Read Next</h2> <a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/docker-from-the-ground-up/"> <div class="grow"> <h3 class="text-xl leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-2xl">Docker from the Ground Up: A Hierarchical View</h3> <div class="mt-1 text-sm leading-normal">May 31, 2026</div> <div class="mt-3 text-sm leading-normal">Trace a docker run command from the CLI through dockerd, containerd, runc, and the OCI bundle — understanding each layer&#39;s role before diving into namespaces.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a><a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/fifty-years-supply-chain-security/"> <div class="grow"> <h3 class="text-xl leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-2xl">Fifty Years of Supply Chain Security: What Russ Cox&#39;s CACM Article Means for SRE</h3> <div class="mt-1 text-sm leading-normal">November 21, 2026</div> <div class="mt-3 text-sm leading-normal">A deep dive into Russ Cox&#39;s &#39;Fifty Years of Open Source Software Supply-Chain Security&#39; — what the software supply chain actually is, why the problems are fundamental, and what AI means for the future.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a> </div> </main> <footer class="mx-auto w-full max-w-3xl border-t border-dashed border-ink pt-10 pb-12 text-sm sm:pt-12 sm:pb-16"> <div class="mb-4 flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="/about/">About</a><a class="decoration-1 underline-offset-4 hover:underline" href="/Andrew_Caskey_Resume.pdf">Resume</a><a class="decoration-1 underline-offset-4 hover:underline" href="/rss.xml">RSS</a> </div> <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"> <div class="flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="https://github.com/andrewcaskey" target="_blank" rel="noopener"> GitHub </a><a class="decoration-1 underline-offset-4 hover:underline" href="https://www.linkedin.com/in/andrew-caskey/" target="_blank" rel="noopener"> LinkedIn </a> </div> <p>&copy; 2026 Andrew Caskey. All rights reserved.</p> </div> </footer> </div> <script>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script> </body> </html> <script>
+  document.getElementById("share").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    setTimeout(() => (button.textContent = "Share"), 2000);
+  });
+</script>

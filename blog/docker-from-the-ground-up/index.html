@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Docker from the Ground Up: A Hierarchical View · Andrew Caskey</title><meta name="description" content="Trace a docker run command from the CLI through dockerd, containerd, runc, and the OCI bundle — understanding each layer's role before diving into namespaces."><link rel="canonical" href="https://andrewcaskey.com/blog/docker-from-the-ground-up/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="sitemap" href="/sitemap-index.xml"><link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Andrew Caskey — RSS"><meta property="og:type" content="article"><meta property="og:url" content="https://andrewcaskey.com/blog/docker-from-the-ground-up/"><meta property="og:title" content="Docker from the Ground Up: A Hierarchical View · Andrew Caskey"><meta property="og:description" content="Trace a docker run command from the CLI through dockerd, containerd, runc, and the OCI bundle — understanding each layer's role before diving into namespaces."><meta property="og:site_name" content="Andrew Caskey"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Docker from the Ground Up: A Hierarchical View · Andrew Caskey"><meta name="twitter:description" content="Trace a docker run command from the CLI through dockerd, containerd, runc, and the OCI bundle — understanding each layer's role before diving into namespaces."><script>
+      (() => {
+        const saved = localStorage.getItem("theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script><link rel="stylesheet" href="/_astro/about.DXHYIKav.css"></head> <body class="bg-paper text-ink"> <div class="flex min-h-screen flex-col px-4 md:px-8"> <nav class="pt-4 pb-12 sm:pb-20 md:pt-8" aria-label="Primary navigation"> <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4"> <ul class="flex flex-wrap gap-x-6 gap-y-1"> <li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/"> Home </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/projects/"> Projects </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline underline" href="/blog/" aria-current="page"> Blog </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/tags/"> Tags </a> </li> </ul> <button id="theme-toggle" class="-mr-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center" aria-label="Change color scheme"> <svg class="h-4 w-4 fill-current" viewBox="0 0 16 16" aria-hidden="true"> <circle cx="8" cy="8" r="8"></circle> </svg> </button> </div> </nav> <header class="mx-auto mb-12 flex w-full max-w-3xl items-center gap-4 sm:mb-16"> <a href="/" aria-label="Andrew Caskey — home"> <span class="border-ink flex aspect-square w-16 items-center justify-center rounded-full border text-xl font-semibold tracking-tight sm:w-20 sm:text-2xl"> AC </span> </a> <div class="grow"> <p class="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">Andrew Caskey</p> <p class="mt-1 text-sm leading-tight">Cloud Infrastructure &amp; Observability Engineer</p> </div> </header> <main class="mx-auto w-full max-w-3xl grow">  <article class="mb-16 sm:mb-24"> <header class="mb-8"> <h1 class="text-3xl leading-tight font-semibold tracking-tight sm:text-5xl sm:leading-tight"> Docker from the Ground Up: A Hierarchical View </h1> <div class="mt-4 text-sm"> <time datetime="2026-05-31T00:00:00.000Z">May 31, 2026</time> <span>  
+&middot; Docker Deep Dive, part 1 of 2 </span> </div> </header> <div class="prose sm:prose-lg max-w-none"> <p>Most engineers think of Docker as “the thing that runs containers.” That’s true the way saying “git is the thing that saves files” is true — accurate, but missing everything interesting. Docker is a layered system of cooperating components, each with a precise responsibility. Understanding that stack is the prerequisite for everything else in this series.</p>
+<hr>
+<h2 id="what-docker-actually-is">What Docker Actually Is</h2>
+<p>Docker is a client–daemon architecture sitting on top of several lower-level Linux primitives. The <code>docker</code> binary you type commands into is just a client that speaks to a daemon over a Unix socket. The daemon itself doesn’t run containers — it delegates that to a chain of smaller components, each doing one job.</p>
+<p>The reason it’s split up this way matters: any single layer can be swapped without touching the others. Kubernetes doesn’t use the Docker daemon at all — it talks directly to <code>containerd</code>. Google’s gVisor replaces <code>runc</code> with a user-space kernel. The abstraction boundaries are real and load-bearing.</p>
+<hr>
+<h2 id="the-component-stack">The Component Stack</h2>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Binary</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CLI</td>
+<td><code>docker</code></td>
+<td>Parse commands, format output, call daemon API</td>
+</tr>
+<tr>
+<td>Daemon</td>
+<td><code>dockerd</code></td>
+<td>Image management, networking, volumes, API server</td>
+</tr>
+<tr>
+<td>Container runtime</td>
+<td><code>containerd</code></td>
+<td>Container lifecycle: create, start, stop, delete</td>
+</tr>
+<tr>
+<td>Shim</td>
+<td><code>containerd-shim-runc-v2</code></td>
+<td>Decouple container process from containerd</td>
+</tr>
+<tr>
+<td>Low-level runtime</td>
+<td><code>runc</code></td>
+<td>Spawn the actual container process from an OCI bundle</td>
+</tr>
+</tbody>
+</table>
+<h3 id="docker-cli">Docker CLI</h3>
+<p>The CLI is thin. <code>docker run nginx</code> serializes your intent into a REST call to <code>dockerd</code>’s API (default: <code>unix:///var/run/docker.sock</code>). It does no work itself — it’s a well-designed HTTP client with nice output formatting.</p>
+<h3 id="dockerd">dockerd</h3>
+<p>The daemon is the user-facing brain. It owns:</p>
+<ul>
+<li><strong>Image management</strong> — pulling, caching, layering images via the content-addressable store</li>
+<li><strong>Networking</strong> — creating bridge networks, managing <code>iptables</code> rules, DNS for container hostnames</li>
+<li><strong>Volumes</strong> — bind mounts and managed volumes</li>
+<li><strong>The API</strong> — the REST surface the CLI (and Compose, and Portainer, and everything else) calls</li>
+</ul>
+<p><code>dockerd</code> does not directly run containers. It delegates to <code>containerd</code>.</p>
+<h3 id="containerd">containerd</h3>
+<p><code>containerd</code> is a CNCF-graduated project that <code>dockerd</code> bundles and controls. It owns the <strong>container lifecycle</strong>: creating, starting, pausing, stopping, and deleting containers. It also manages image snapshots on disk.</p>
+<p>Critically, <code>containerd</code> speaks the CRI (Container Runtime Interface) — which is why Kubernetes can use it directly, bypassing <code>dockerd</code> entirely.</p>
+<h3 id="containerd-shim">containerd-shim</h3>
+<p>When <code>containerd</code> starts a container, it forks a shim process that stays alive for the lifetime of that container. The shim serves two purposes:</p>
+<ol>
+<li><strong>Daemonless containers</strong> — if <code>containerd</code> (or <code>dockerd</code>) crashes or restarts, the container keeps running because the shim holds the container’s stdio and exit status.</li>
+<li><strong>Reporting</strong> — the shim reports exit codes back to <code>containerd</code> after the container finishes.</li>
+</ol>
+<p>You’ll see one <code>containerd-shim-runc-v2</code> process per running container if you <code>ps aux</code> on the host.</p>
+<h3 id="runc">runc</h3>
+<p><code>runc</code> is the OCI-compliant low-level runtime. It takes an <strong>OCI bundle</strong> and calls the Linux kernel directly to create the container process. Once the container starts, <code>runc</code> exits — it hands control to the shim and is done.</p>
+<p><code>runc</code> is where the actual kernel API calls happen: <code>clone()</code> with namespace flags, <code>pivot_root()</code> for the filesystem, <code>execve()</code> for the container’s entrypoint.</p>
+<hr>
+<h2 id="walking-through-docker-run-nginx">Walking Through <code>docker run nginx</code></h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>docker run nginx</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  ▼</span></span>
+<span class="line"><span>dockerd API (POST /containers/create + /start)</span></span>
+<span class="line"><span>  │   - Pull image if needed</span></span>
+<span class="line"><span>  │   - Set up networking</span></span>
+<span class="line"><span>  │   - Prepare container config</span></span>
+<span class="line"><span>  ▼</span></span>
+<span class="line"><span>containerd (create container)</span></span>
+<span class="line"><span>  │   - Snapshot the image layers into a merged rootfs</span></span>
+<span class="line"><span>  │   - Write OCI bundle (config.json + rootfs/)</span></span>
+<span class="line"><span>  ▼</span></span>
+<span class="line"><span>containerd-shim (fork, stay alive)</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  ▼</span></span>
+<span class="line"><span>runc (exec OCI bundle)</span></span>
+<span class="line"><span>  │   - clone(CLONE_NEWPID | CLONE_NEWNET | CLONE_NEWNS | ...)</span></span>
+<span class="line"><span>  │   - pivot_root(rootfs)</span></span>
+<span class="line"><span>  │   - execve("/docker-entrypoint.sh")</span></span>
+<span class="line"><span>  │   - exits</span></span>
+<span class="line"><span>  ▼</span></span>
+<span class="line"><span>nginx process (PID 1 inside container, lives until stopped)</span></span></code></pre>
+<p>Every arrow is a real process boundary. <code>runc</code> exiting after launch is intentional — it’s a one-shot tool, not a supervisor.</p>
+<hr>
+<h2 id="the-oci-bundle">The OCI Bundle</h2>
+<p>The Open Container Initiative defines the format <code>runc</code> consumes. An OCI bundle is a directory containing:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>bundle/</span></span>
+<span class="line"><span>├── config.json      # Everything runc needs: namespaces, capabilities, mounts, env, entrypoint</span></span>
+<span class="line"><span>└── rootfs/          # The container's filesystem (merged image layers)</span></span>
+<span class="line"><span>    ├── bin/</span></span>
+<span class="line"><span>    ├── etc/</span></span>
+<span class="line"><span>    └── ...</span></span></code></pre>
+<p><code>config.json</code> is where isolation is specified. It lists which namespaces to create, which Linux capabilities to grant, what the root filesystem path is, and what process to exec. You can generate one with <code>runc spec</code> and read it — it’s plain JSON and surprisingly readable.</p>
+<hr>
+<h2 id="why-the-layering-matters">Why the Layering Matters</h2>
+<p><strong>Swappable runtimes.</strong> Replace <code>runc</code> with <code>runsc</code> (gVisor) and your container runs inside a user-space kernel that intercepts all syscalls — useful for untrusted workloads. Replace it with <code>kata-runtime</code> and each container gets a lightweight VM. <code>containerd</code> doesn’t care which OCI runtime it calls.</p>
+<p><strong>Kubernetes dropped dockerd.</strong> In Kubernetes 1.24, support for the Docker daemon as a container runtime was removed. Clusters now talk to <code>containerd</code> directly via CRI. Your containers still work — they’re just OCI bundles running under <code>runc</code>. The Docker daemon was never involved at the container level.</p>
+<p><strong>Debugging is layer-specific.</strong> A container that won’t start is a <code>runc</code>/OCI problem. A container that can’t reach the network is a <code>dockerd</code>/<code>containerd</code> networking problem. An image that won’t pull is a <code>dockerd</code> registry/snapshot problem. Knowing which layer owns what tells you where to look.</p>
+<hr>
+<h2 id="whats-next">What’s Next</h2>
+<p>We’ve traced the path from <code>docker run</code> down to the <code>clone()</code> syscall, but I glossed over the most important part of what <code>runc</code> does: it passes namespace flags to <code>clone()</code>. Those flags are the actual mechanism of isolation.</p>
+<p>In part 2 we’ll go deep on Linux namespaces — all seven types, how Docker configures them, and how to observe and manipulate them directly without Docker.</p> </div> <aside class="bg-muted mt-10 rounded-lg p-6 text-sm"> <p class="mb-2 font-semibold">Docker Deep Dive</p> <ol class="list-inside list-decimal space-y-1"> <li> <span>Docker from the Ground Up: A Hierarchical View (this post)</span> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-namespaces-container-isolation/"> Linux Namespaces: The Building Blocks of Container Isolation </a> </li> </ol> </aside> <div class="mt-8 flex flex-wrap items-center justify-between gap-6 sm:mt-12"> <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm"> <a class="hover:underline" href="/tags/docker/">#Docker</a><a class="hover:underline" href="/tags/containers/">#Containers</a><a class="hover:underline" href="/tags/engineering/">#Engineering</a> </div> <button id="share" class="border-ink hover:bg-muted inline-flex cursor-pointer items-center justify-center rounded-full border px-6 py-2 text-sm leading-tight font-medium transition-colors" aria-label="Copy link to this post">
+Share
+</button> </div> </article> <div class="my-16 sm:my-24"> <h2 class="mb-12 text-xl font-medium sm:mb-16 sm:text-2xl">Read Next</h2> <a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/linux-namespaces-container-isolation/"> <div class="grow"> <h3 class="text-xl leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-2xl">Linux Namespaces: The Building Blocks of Container Isolation</h3> <div class="mt-1 text-sm leading-normal">May 31, 2026</div> <div class="mt-3 text-sm leading-normal">A ground-up walkthrough of the seven Linux namespace types — PID, NET, MNT, UTS, IPC, USER, and TIME — and how Docker uses them to isolate every container.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a><a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/fifty-years-supply-chain-security/"> <div class="grow"> <h3 class="text-xl leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-2xl">Fifty Years of Supply Chain Security: What Russ Cox&#39;s CACM Article Means for SRE</h3> <div class="mt-1 text-sm leading-normal">November 21, 2026</div> <div class="mt-3 text-sm leading-normal">A deep dive into Russ Cox&#39;s &#39;Fifty Years of Open Source Software Supply-Chain Security&#39; — what the software supply chain actually is, why the problems are fundamental, and what AI means for the future.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a> </div> </main> <footer class="mx-auto w-full max-w-3xl border-t border-dashed border-ink pt-10 pb-12 text-sm sm:pt-12 sm:pb-16"> <div class="mb-4 flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="/about/">About</a><a class="decoration-1 underline-offset-4 hover:underline" href="/Andrew_Caskey_Resume.pdf">Resume</a><a class="decoration-1 underline-offset-4 hover:underline" href="/rss.xml">RSS</a> </div> <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"> <div class="flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="https://github.com/andrewcaskey" target="_blank" rel="noopener"> GitHub </a><a class="decoration-1 underline-offset-4 hover:underline" href="https://www.linkedin.com/in/andrew-caskey/" target="_blank" rel="noopener"> LinkedIn </a> </div> <p>&copy; 2026 Andrew Caskey. All rights reserved.</p> </div> </footer> </div> <script>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script> </body> </html> <script>
+  document.getElementById("share").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    setTimeout(() => (button.textContent = "Share"), 2000);
+  });
+</script>
