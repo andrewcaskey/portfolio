@@ -12,9 +12,9 @@ const projects = (await getCollection("projects")).sort((a, b) => a.data.order -
 ---
 
 <BaseLayout>
-  <section class="mb-16 flex w-full flex-col gap-8 sm:mb-24">
-    <h1 class="text-3xl leading-tight font-semibold tracking-tight sm:text-5xl sm:leading-tight">{site.headline}</h1>
-    <div class="prose sm:prose-lg max-w-none">
+  <section class="mb-16 flex w-full flex-col gap-6 sm:mb-24">
+    <h1 class="text-2xl leading-tight font-semibold tracking-tight sm:text-4xl sm:leading-tight">{site.headline}</h1>
+    <div class="prose max-w-xl">
       {site.bio.map((paragraph) => <p>{paragraph}</p>)}
     </div>
     <div class="flex flex-wrap gap-4">
@@ -24,7 +24,7 @@ const projects = (await getCollection("projects")).sort((a, b) => a.data.order -
   </section>
 
   <section class="mb-16 sm:mb-24">
-    <h2 class="mb-12 text-xl font-medium sm:mb-16 sm:text-2xl">Projects</h2>
+    <h2 class="mb-12 text-lg font-medium sm:mb-16 sm:text-xl">Projects</h2>
     {
       projects.map((project) => (
         <Row
@@ -40,7 +40,7 @@ const projects = (await getCollection("projects")).sort((a, b) => a.data.order -
   </section>
 
   <section class="mb-16 sm:mb-24">
-    <h2 class="mb-12 text-xl font-medium sm:mb-16 sm:text-2xl">Writing</h2>
+    <h2 class="mb-12 text-lg font-medium sm:mb-16 sm:text-xl">Writing</h2>
     {posts.map((post) => <PostRow post={post} heading="h3" />)}
     <Button href="/blog/">View All Posts</Button>
   </section>

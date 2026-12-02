@@ -4,11 +4,9 @@ export const site = {
   role: "Cloud Infrastructure & Observability Engineer",
   description:
     "Observability, cloud infrastructure and site reliability engineering. Writing about SRE, containers, OpenTelemetry, security and AI.",
-  headline: "Keeping systems observable, reliable and automated.",
+  headline: "Monitoring and building reliable systems.",
   bio: [
-    "I'm Andrew Caskey, an Observability Engineer at HealthEquity. I run Dynatrace across 2,000+ Linux and Windows hosts, build CI/CD pipelines, and automate infrastructure across a hybrid cloud environment. I'm AWS certified.",
-    "I also run ACE Media Solutions LLC, providing DevOps and web services to small businesses.",
-    "Below are some of my projects and my writing on SRE, observability, containers, security and AI.",
+    "I'm Andrew Caskey, an Observability Engineer at HealthEquity. I work on monitoring and on building systems that stay reliable.",
   ],
   email: "caskeyandrew24@gmail.com",
   location: "Salt Lake City, UT",

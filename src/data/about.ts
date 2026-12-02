@@ -32,7 +32,7 @@ export const skills = [
     points: [
       "Scripting automation solutions in Python and Bash for monitoring and infrastructure tasks",
       "Built an MCP server and dtctl CLI in Go for AI-native Dynatrace interactions",
-      "TypeScript/Next.js for client web development; PowerShell for Windows Server automation",
+      "TypeScript/Next.js for web development; PowerShell for Windows Server automation",
     ],
     tools: ["Python", "Go", "TypeScript", "PowerShell", "Bash"],
   },
@@ -47,15 +47,6 @@ export const experience = [
     location: "Remote",
     description:
       "Administered Dynatrace across 2000+ Linux/Windows hosts. Designed log ingestion pipelines using Dynatrace OpenPipeline and Splunk. Built CI/CD pipelines via Azure Pipelines and GitHub Actions. Engineered configuration drift detection with Monaco and Terraform. Managed Kubernetes across 10 clusters and 81 nodes. Pioneered AI-native observability tooling via MCP server and dtctl CLI.",
-  },
-  {
-    title: "Founder & DevOps Engineer",
-    company: "ACE Media Solutions LLC",
-    url: "",
-    duration: "May 2021 – Present",
-    location: "Remote",
-    description:
-      "Assist SMBs with web development, SEO, CRM, and automation. Built scalable DevOps pipelines on AWS, GCP, and Vercel. Implemented Grafana and Datadog monitoring with automated alerting — reducing incident detection time by 80%. Developed client sites using TypeScript and Next.js with Make workflow automation.",
   },
   {
     title: "Observability Intern",

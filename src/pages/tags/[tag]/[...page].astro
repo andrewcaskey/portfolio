@@ -20,7 +20,7 @@ const { page, name } = Astro.props as { page: Page<Post>; name: string };
 ---
 
 <BaseLayout title={`Posts tagged "${name}"`} description={`Every post tagged ${name}.`}>
-  <h1 class="mb-12 text-3xl leading-tight font-semibold tracking-tight sm:mb-16 sm:text-5xl">
+  <h1 class="mb-12 text-2xl leading-tight font-semibold tracking-tight sm:mb-16 sm:text-4xl">
     Posts Tagged &ldquo;{name}&rdquo;
   </h1>
   {page.data.map((post) => <PostRow post={post} />)}

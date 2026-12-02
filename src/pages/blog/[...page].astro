@@ -14,7 +14,7 @@ const { page } = Astro.props as { page: Page<Post> };
 ---
 
 <BaseLayout title="Blog" description="Writing on SRE, observability, containers, security and AI.">
-  <h1 class="mb-12 text-3xl leading-tight font-semibold tracking-tight sm:mb-16 sm:text-5xl">Blog Archive</h1>
+  <h1 class="mb-12 text-2xl leading-tight font-semibold tracking-tight sm:mb-16 sm:text-4xl">Blog Archive</h1>
   {page.data.map((post) => <PostRow post={post} />)}
   <Pagination page={page} />
 </BaseLayout>

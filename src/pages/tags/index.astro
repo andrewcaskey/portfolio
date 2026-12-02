@@ -7,7 +7,7 @@ const tags = getTagCounts(await getPosts());
 ---
 
 <BaseLayout title="Tags" description="Every topic on the blog, with the posts filed under each.">
-  <h1 class="mb-12 text-3xl leading-tight font-semibold tracking-tight sm:mb-16 sm:text-5xl">All Tags</h1>
+  <h1 class="mb-12 text-2xl leading-tight font-semibold tracking-tight sm:mb-16 sm:text-4xl">All Tags</h1>
   {
     tags.map((tag) => (
       <Row

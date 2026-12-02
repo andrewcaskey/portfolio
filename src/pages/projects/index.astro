@@ -7,7 +7,7 @@ const projects = (await getCollection("projects")).sort((a, b) => a.data.order -
 ---
 
 <BaseLayout title="Projects" description="Open-source projects in infrastructure, observability and automation.">
-  <h1 class="mb-12 text-3xl leading-tight font-semibold tracking-tight sm:mb-16 sm:text-5xl">Projects</h1>
+  <h1 class="mb-12 text-2xl leading-tight font-semibold tracking-tight sm:mb-16 sm:text-4xl">Projects</h1>
   {
     projects.map((project) => (
       <Row

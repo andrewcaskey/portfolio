@@ -1,12 +1,12 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/geist";
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* One typeface for the whole site. To change it, swap the @import above and this name. */
 @theme inline {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-ink: var(--ink);
   --color-paper: var(--paper);
   --color-muted: var(--muted);
@@ -28,7 +28,6 @@
 
 html {
   font-family: var(--font-sans);
-  font-feature-settings: "cv11", "ss03";
   overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
