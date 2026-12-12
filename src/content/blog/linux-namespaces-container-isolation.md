@@ -1,17 +1,13 @@
 ---
 title: "Linux Namespaces: The Building Blocks of Container Isolation"
-description: "A ground-up walkthrough of the seven Linux namespace types — PID, NET, MNT, UTS, IPC, USER, and TIME — and how Docker uses them to isolate every container."
+description: "A ground-up walkthrough of the eight Linux namespace types — PID, NET, MNT, UTS, IPC, USER, CGROUP, and TIME — and how Docker uses them to isolate every container."
 date: 2026-05-31
 tags: ["Docker", "Containers", "Linux", "Security"]
 series: "Docker Deep Dive"
 seriesOrder: 2
 ---
 
-> **Reference:** [Demystifying Container Isolation: Namespaces and Control Groups Explained](https://towardsdev.com/demystifying-container-isolation-namespaces-and-control-groups-explained-632b293f007e)
-
----
-
-In part 1 we watched `docker run` pass through `dockerd → containerd → runc` and end with a `clone()` syscall. The flags on that `clone()` call are what make a container a container. They're called **namespaces**, and they're a Linux kernel feature with nothing Docker-specific about them.
+In part 1 we watched `docker run` pass through `dockerd → containerd → runc` and end with a `clone()` syscall. The flags on that `clone()` call are what make a container a container. They're called **namespaces**, and they're a Linux kernel feature with nothing Docker-specific about them. The primary reference is [`namespaces(7)`](https://man7.org/linux/man-pages/man7/namespaces.7.html); everything below can be checked against it.
 
 ---
 
@@ -35,7 +31,7 @@ Each entry in `/proc/<pid>/ns/` is a symlink pointing to a namespace inode. Two 
 
 ---
 
-## The Seven Namespace Types
+## The Eight Namespace Types
 
 | Type | `clone()` flag | What it isolates | Docker creates by default? |
 |---|---|---|---|
@@ -45,6 +41,7 @@ Each entry in `/proc/<pid>/ns/` is a symlink pointing to a namespace inode. Two 
 | UTS | `CLONE_NEWUTS` | Hostname, NIS domain name | Yes |
 | IPC | `CLONE_NEWIPC` | System V IPC, POSIX message queues | Yes |
 | USER | `CLONE_NEWUSER` | UID/GID mappings | No (opt-in) |
+| CGROUP | `CLONE_NEWCGROUP` | The process's view of the cgroup hierarchy | Yes, on cgroup v2 hosts |
 | TIME | `CLONE_NEWTIME` | Boot and monotonic clocks | No |
 
 ---
@@ -140,6 +137,16 @@ cat /proc/18432/uid_map
 
 ---
 
+### CGROUP Namespace — Hiding the Cgroup Tree (Linux 4.6+)
+
+A cgroup namespace changes what a process sees as the root of the cgroup hierarchy. It does not limit anything; limits are the job of cgroups themselves, which part 3 covers. The namespace only virtualizes the path.
+
+Without it, a container reading `/proc/self/cgroup` sees its full host path, something like `0::/system.slice/docker-<id>.scope`, which leaks host layout and the container ID. With it, the same file reads `0::/`, and the container's `/sys/fs/cgroup` mount shows only its own subtree.
+
+Docker's default depends on the host: on cgroup v2 hosts each container gets a private cgroup namespace, on cgroup v1 hosts it shares the host's. `docker run --cgroupns=host|private` overrides it.
+
+---
+
 ### TIME Namespace — Clock Isolation (Linux 5.6+)
 
 TIME namespaces, added in Linux 5.6, allow each namespace to have its own offsets for the boot-time and monotonic clocks. The wall clock (CLOCK_REALTIME) is shared — you can't give a container a different wall time without affecting the host.
@@ -164,7 +171,7 @@ ls -la /proc/1/ns/        # init (host namespaces)
 ls -la /proc/$PID/ns/     # nginx container namespaces
 ```
 
-The inodes will differ for `pid`, `net`, `mnt`, `uts`, `ipc`. They'll match for `user` (unless rootless) and `time`.
+The inodes will differ for `pid`, `net`, `mnt`, `uts`, `ipc`, and on a cgroup v2 host `cgroup`. They'll match for `user` (unless rootless or `userns-remap` is on) and `time`.
 
 ---
 

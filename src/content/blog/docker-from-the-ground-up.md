@@ -129,4 +129,4 @@ bundle/
 
 We've traced the path from `docker run` down to the `clone()` syscall, but I glossed over the most important part of what `runc` does: it passes namespace flags to `clone()`. Those flags are the actual mechanism of isolation.
 
-In part 2 we'll go deep on Linux namespaces — all seven types, how Docker configures them, and how to observe and manipulate them directly without Docker.
+In part 2 we'll go deep on Linux namespaces — all eight types, how Docker configures them, and how to observe and manipulate them directly without Docker.
