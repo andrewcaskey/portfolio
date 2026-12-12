@@ -1,0 +1,128 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cgroups: How a Container&#39;s Limits Actually Work · Andrew Caskey</title><meta name="description" content="A container's memory limit is a number in a file. What docker run --memory, --cpus and --pids-limit write, what happens when a limit is hit, and the swap default that catches people out."><link rel="canonical" href="https://andrewcaskey.com/blog/cgroups-v2-container-resource-limits/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="sitemap" href="/sitemap-index.xml"><link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Andrew Caskey — RSS"><meta property="og:type" content="article"><meta property="og:url" content="https://andrewcaskey.com/blog/cgroups-v2-container-resource-limits/"><meta property="og:title" content="Cgroups: How a Container's Limits Actually Work · Andrew Caskey"><meta property="og:description" content="A container's memory limit is a number in a file. What docker run --memory, --cpus and --pids-limit write, what happens when a limit is hit, and the swap default that catches people out."><meta property="og:site_name" content="Andrew Caskey"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Cgroups: How a Container's Limits Actually Work · Andrew Caskey"><meta name="twitter:description" content="A container's memory limit is a number in a file. What docker run --memory, --cpus and --pids-limit write, what happens when a limit is hit, and the swap default that catches people out."><script>
+      (() => {
+        const saved = localStorage.getItem("theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script><link rel="stylesheet" href="/_astro/about.DFiYh3nS.css"></head> <body class="bg-paper text-ink"> <div class="flex min-h-screen flex-col px-4 md:px-8"> <nav class="pt-4 pb-12 sm:pb-20 md:pt-8" aria-label="Primary navigation"> <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4"> <ul class="flex flex-wrap gap-x-6 gap-y-1"> <li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/"> Home </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/projects/"> Projects </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline underline" href="/blog/" aria-current="page"> Blog </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/tags/"> Tags </a> </li> </ul> <button id="theme-toggle" class="-mr-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center" aria-label="Change color scheme"> <svg class="h-4 w-4 fill-current" viewBox="0 0 16 16" aria-hidden="true"> <circle cx="8" cy="8" r="8"></circle> </svg> </button> </div> </nav> <header class="mx-auto mb-12 flex w-full max-w-3xl items-center gap-4 sm:mb-16"> <a href="/" aria-label="Andrew Caskey — home"> <span class="border-ink flex aspect-square w-14 items-center justify-center rounded-full border text-lg font-semibold tracking-tight sm:w-16 sm:text-xl"> AC </span> </a> <div class="grow"> <p class="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">Andrew Caskey</p> <p class="mt-1 text-sm leading-tight">Cloud Infrastructure &amp; Observability Engineer</p> </div> </header> <main class="mx-auto w-full max-w-3xl grow">  <article class="mb-16 sm:mb-24"> <header class="mb-8"> <h1 class="text-2xl leading-tight font-semibold tracking-tight sm:text-4xl sm:leading-tight"> Cgroups: How a Container&#39;s Limits Actually Work </h1> <div class="mt-4 text-sm"> <time datetime="2026-06-09T00:00:00.000Z">June 9, 2026</time> <span>  
+&middot; Docker Deep Dive, part 3 of 3 </span> </div> </header> <div class="prose max-w-none"> <p><a href="/blog/linux-namespaces-container-isolation/">Part 2</a> ended on a gap: namespaces decide what a process can see, and say nothing about how much it can use. By default a Docker container has no resource limits at all, so one busy container can starve everything else on the host.</p>
+<p>Limits come from control groups, or cgroups. The model is small:</p>
+<blockquote>
+<p>A cgroup is a directory. One file lists the processes in it, and each limit is a number in another file. The kernel enforces whatever the files say.</p>
+</blockquote>
+<p>This post covers cgroup v2, which current Linux distributions use. To check a host, run <code>stat -fc %T /sys/fs/cgroup</code>. The answer <code>cgroup2fs</code> means v2.</p>
+<h2 id="from-flags-to-files">From flags to files</h2>
+<p>When you pass a limit to <code>docker run</code>, it ends up as a value in one of these files:</p>
+<table>
+<thead>
+<tr>
+<th><code>docker run</code> flag</th>
+<th>cgroup v2 file</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--memory 50m</code></td>
+<td><code>memory.max</code></td>
+<td>Hard memory limit</td>
+</tr>
+<tr>
+<td><code>--memory-swap</code></td>
+<td><code>memory.swap.max</code></td>
+<td>Swap allowance (the flag is memory plus swap, the file is swap only)</td>
+</tr>
+<tr>
+<td><code>--memory-reservation</code></td>
+<td><code>memory.low</code></td>
+<td>Memory the kernel tries to protect</td>
+</tr>
+<tr>
+<td><code>--cpus 0.5</code></td>
+<td><code>cpu.max</code></td>
+<td>Hard CPU limit</td>
+</tr>
+<tr>
+<td><code>--cpu-shares</code></td>
+<td><code>cpu.weight</code></td>
+<td>Share of CPU when there is competition</td>
+</tr>
+<tr>
+<td><code>--pids-limit 20</code></td>
+<td><code>pids.max</code></td>
+<td>Maximum number of processes and threads</td>
+</tr>
+</tbody>
+</table>
+<p>You can read them back from inside a container:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="console"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">$ docker run -d --name demo --memory 50m --cpus 0.5 --pids-limit 20 python:3-alpine sleep 300</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">$ docker exec demo sh -c </span><span style="color:#032F62;--shiki-dark:#9ECBFF">'cd /sys/fs/cgroup &#x26;&#x26; head memory.max memory.swap.max cpu.max pids.max'</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">==> memory.max &#x3C;==</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">52428800</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">==> memory.swap.max &#x3C;==</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">52428800</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">==> cpu.max &#x3C;==</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">50000 100000</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">==> pids.max &#x3C;==</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">20</span></span></code></pre>
+<p>Those are the limits as the kernel sees them, whatever any other tool reports.</p>
+<h2 id="memory-the-process-is-killed">Memory: the process is killed</h2>
+<p>When a container reaches <code>memory.max</code>, the kernel first tries to reclaim memory, mostly by dropping cached file data. If that isn’t enough, it kills a process in that cgroup. Here is a script that allocates 10 MB at a time under a 50 MB limit:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="console"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">$ docker run --name oom --memory 50m --memory-swap 50m python:3-alpine python -c </span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">import itertools</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">c = []</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">for i in itertools.count(1):</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">    c.append(bytearray(10 * 1024 * 1024))</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">    print('allocated', i * 10, 'MB', flush=True)</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">"; echo exit status: $?</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">allocated 10 MB</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">allocated 20 MB</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">allocated 30 MB</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">allocated 40 MB</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">exit status: 137</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">$ docker inspect -f </span><span style="color:#032F62;--shiki-dark:#9ECBFF">'OOMKilled={{.State.OOMKilled}} ExitCode={{.State.ExitCode}}'</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> oom</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">OOMKilled=true ExitCode=137</span></span></code></pre>
+<p>Exit code 137 is 128 + 9, meaning the process died from signal 9, <code>SIGKILL</code>. On its own, 137 only tells you something sent <code>SIGKILL</code>. <code>OOMKilled=true</code> is what points to memory.</p>
+<p><strong>Watch the swap default.</strong> In the first example I never asked for swap, yet <code>memory.swap.max</code> was also 50 MB. If you set <code>--memory</code> without <code>--memory-swap</code>, and the host has swap, the container can use as much swap again as it has memory. That 50 MB container can really hold 100 MB, half of it on disk. Setting <code>--memory-swap</code> to the same value as <code>--memory</code> turns swap off for the container.</p>
+<h2 id="cpu-the-process-is-paused">CPU: the process is paused</h2>
+<p>Going over a CPU limit doesn’t kill anything. <code>cpu.max</code> holds a budget and a period in microseconds, so <code>50000 100000</code> means 50 ms of CPU time in every 100 ms. Once the budget is spent, the whole container waits for the next period.</p>
+<p>The budget is shared by every thread in the container. Four busy threads on four cores spend 50 ms in about 12.5 ms, then all four sit idle for the rest of the period. The host looks half empty while the application is slow.</p>
+<p>To see whether this is happening, read <code>cpu.stat</code>:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> exec</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> demo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> cat</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /sys/fs/cgroup/cpu.stat</span></span></code></pre>
+<p><code>nr_periods</code> counts the periods and <code>nr_throttled</code> counts how many of them hit the limit. If the second is a large fraction of the first, the container is short of CPU.</p>
+<p><code>--cpu-shares</code> is different. It isn’t a limit, only a priority that matters when containers compete for the same CPU.</p>
+<h2 id="processes-new-ones-fail-to-start">Processes: new ones fail to start</h2>
+<p>With <code>--pids-limit 20</code>, an attempt to create process number 21 fails with “Resource temporarily unavailable”. Everything already running carries on. Threads count too, so leave room for applications that use a lot of them.</p>
+<h2 id="a-common-mistake-trusting-free-and-nproc">A common mistake: trusting <code>free</code> and <code>nproc</code></h2>
+<p>Inside a container, <code>/proc/meminfo</code> still describes the host, and so do tools that read it, such as <code>free</code>. <code>nproc</code> ignores a <code>--cpus</code> limit as well. A program that sizes its thread pool or cache from those numbers is planning for a machine it doesn’t have.</p>
+<p>The container’s real limits are in <code>/sys/fs/cgroup/memory.max</code> and <code>/sys/fs/cgroup/cpu.max</code>. If a program doesn’t read them itself, set its memory and thread settings explicitly.</p>
+<p>That completes the picture this series started with: a container is an ordinary Linux process with a restricted view (namespaces) and a restricted budget (cgroups).</p>
+<h2 id="documentation">Documentation</h2>
+<ul>
+<li><a href="https://docs.docker.com/engine/containers/resource_constraints/">Resource constraints</a> (Docker)</li>
+<li><a href="https://docs.kernel.org/admin-guide/cgroup-v2.html">Control Group v2</a> (Linux kernel)</li>
+<li><a href="https://man7.org/linux/man-pages/man7/cgroups.7.html">cgroups(7)</a> (man page)</li>
+</ul> </div> <aside class="bg-muted mt-10 rounded-lg p-6 text-sm"> <p class="mb-2 font-semibold">Docker Deep Dive</p> <ol class="list-inside list-decimal space-y-1"> <li> <a class="underline decoration-1 underline-offset-4" href="/blog/docker-from-the-ground-up/"> Docker from the Ground Up: A Hierarchical View </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-namespaces-container-isolation/"> Linux Namespaces: The Building Blocks of Container Isolation </a> </li><li> <span>Cgroups: How a Container&#39;s Limits Actually Work (this post)</span> </li> </ol> </aside> <div class="mt-8 flex flex-wrap items-center justify-between gap-6 sm:mt-12"> <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm"> <a class="hover:underline" href="/tags/docker/">#Docker</a><a class="hover:underline" href="/tags/containers/">#Containers</a><a class="hover:underline" href="/tags/linux/">#Linux</a> </div> <button id="share" class="border-ink hover:bg-muted inline-flex cursor-pointer items-center justify-center rounded-full border px-6 py-2 text-sm leading-tight font-medium transition-colors" aria-label="Copy link to this post">
+Share
+</button> </div> </article> <div class="my-16 sm:my-24"> <h2 class="mb-12 text-lg font-medium sm:mb-16 sm:text-xl">Read Next</h2> <a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/linux-namespaces-container-isolation/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Linux Namespaces: The Building Blocks of Container Isolation</h3> <div class="mt-1 text-sm leading-normal">May 31, 2026</div> <div class="mt-3 text-sm leading-normal">A ground-up walkthrough of the eight Linux namespace types — PID, NET, MNT, UTS, IPC, USER, CGROUP, and TIME — and how Docker uses them to isolate every container.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a><a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/docker-from-the-ground-up/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Docker from the Ground Up: A Hierarchical View</h3> <div class="mt-1 text-sm leading-normal">May 31, 2026</div> <div class="mt-3 text-sm leading-normal">Trace a docker run command from the CLI through dockerd, containerd, runc, and the OCI bundle — understanding each layer&#39;s role before diving into namespaces.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a> </div> </main> <footer class="mx-auto w-full max-w-3xl border-t border-dashed border-ink pt-10 pb-12 text-sm sm:pt-12 sm:pb-16"> <div class="mb-4 flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="/about/">About</a><a class="decoration-1 underline-offset-4 hover:underline" href="/Andrew_Caskey_Resume.pdf">Resume</a><a class="decoration-1 underline-offset-4 hover:underline" href="/rss.xml">RSS</a> </div> <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"> <div class="flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="https://github.com/andrewcaskey" target="_blank" rel="noopener"> GitHub </a><a class="decoration-1 underline-offset-4 hover:underline" href="https://www.linkedin.com/in/andrew-caskey/" target="_blank" rel="noopener"> LinkedIn </a> </div> <p>&copy; 2026 Andrew Caskey. All rights reserved.</p> </div> </footer> </div> <script>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script> </body> </html> <script>
+  document.getElementById("share").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    setTimeout(() => (button.textContent = "Share"), 2000);
+  });
+</script>

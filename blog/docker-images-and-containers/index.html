@@ -1,0 +1,97 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Docker Basics: Images and Containers · Andrew Caskey</title><meta name="description" content="The difference between an image and a container, how image names work, and the handful of commands that cover most day-to-day Docker use."><link rel="canonical" href="https://andrewcaskey.com/blog/docker-images-and-containers/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="sitemap" href="/sitemap-index.xml"><link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Andrew Caskey — RSS"><meta property="og:type" content="article"><meta property="og:url" content="https://andrewcaskey.com/blog/docker-images-and-containers/"><meta property="og:title" content="Docker Basics: Images and Containers · Andrew Caskey"><meta property="og:description" content="The difference between an image and a container, how image names work, and the handful of commands that cover most day-to-day Docker use."><meta property="og:site_name" content="Andrew Caskey"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Docker Basics: Images and Containers · Andrew Caskey"><meta name="twitter:description" content="The difference between an image and a container, how image names work, and the handful of commands that cover most day-to-day Docker use."><script>
+      (() => {
+        const saved = localStorage.getItem("theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script><link rel="stylesheet" href="/_astro/about.DFiYh3nS.css"></head> <body class="bg-paper text-ink"> <div class="flex min-h-screen flex-col px-4 md:px-8"> <nav class="pt-4 pb-12 sm:pb-20 md:pt-8" aria-label="Primary navigation"> <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4"> <ul class="flex flex-wrap gap-x-6 gap-y-1"> <li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/"> Home </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/projects/"> Projects </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline underline" href="/blog/" aria-current="page"> Blog </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/tags/"> Tags </a> </li> </ul> <button id="theme-toggle" class="-mr-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center" aria-label="Change color scheme"> <svg class="h-4 w-4 fill-current" viewBox="0 0 16 16" aria-hidden="true"> <circle cx="8" cy="8" r="8"></circle> </svg> </button> </div> </nav> <header class="mx-auto mb-12 flex w-full max-w-3xl items-center gap-4 sm:mb-16"> <a href="/" aria-label="Andrew Caskey — home"> <span class="border-ink flex aspect-square w-14 items-center justify-center rounded-full border text-lg font-semibold tracking-tight sm:w-16 sm:text-xl"> AC </span> </a> <div class="grow"> <p class="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">Andrew Caskey</p> <p class="mt-1 text-sm leading-tight">Cloud Infrastructure &amp; Observability Engineer</p> </div> </header> <main class="mx-auto w-full max-w-3xl grow">  <article class="mb-16 sm:mb-24"> <header class="mb-8"> <h1 class="text-2xl leading-tight font-semibold tracking-tight sm:text-4xl sm:leading-tight"> Docker Basics: Images and Containers </h1> <div class="mt-4 text-sm"> <time datetime="2026-06-23T00:00:00.000Z">June 23, 2026</time> <span>  
+&middot; Docker Fundamentals, part 1 of 5 </span> </div> </header> <div class="prose max-w-none"> <p>Most Docker confusion clears up once two words are separated:</p>
+<ul>
+<li>An <strong>image</strong> is a read-only package. It holds the files, libraries, code and default command an application needs.</li>
+<li>A <strong>container</strong> is a running (or stopped) instance of an image.</li>
+</ul>
+<p>One image can start any number of containers, and nothing a container does changes the image.</p>
+<p>A container is not a small virtual machine. A VM boots its own kernel. A container is a process on the host, sharing the host’s kernel, which is why it starts so quickly. If you want to see what happens underneath, <a href="/blog/docker-from-the-ground-up/">Docker from the Ground Up</a> follows a <code>docker run</code> all the way down.</p>
+<h2 id="reading-an-image-name">Reading an image name</h2>
+<p>A full image name has three parts:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>docker.io/library/nginx:1.28</span></span>
+<span class="line"><span>registry  repository    tag</span></span></code></pre>
+<p>Leave out the registry and Docker uses Docker Hub. Leave out the tag and it uses <code>latest</code>. So <code>nginx</code> is short for <code>docker.io/library/nginx:latest</code>.</p>
+<p><code>latest</code> is only a default tag name. It doesn’t promise the newest version, and what it points to can change. Name a version for anything you care about.</p>
+<h2 id="start-a-container">Start a container</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> run</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -d</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --name</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> web</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -p</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> 8080:80</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> nginx:1.28</span></span></code></pre>
+<p>Docker pulls the image if it isn’t already on the machine, creates a container from it, and starts it.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-d</code></td>
+<td>Run in the background</td>
+</tr>
+<tr>
+<td><code>--name web</code></td>
+<td>Give it a name you can use in other commands</td>
+</tr>
+<tr>
+<td><code>-p 8080:80</code></td>
+<td>Send port 8080 on the host to port 80 in the container</td>
+</tr>
+</tbody>
+</table>
+<p>Open <code>http://localhost:8080</code> and nginx answers.</p>
+<p>For a throwaway shell, use <code>-it</code> for an interactive terminal and <code>--rm</code> to delete the container when you leave:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> run</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --rm</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -it</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> alpine</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> sh</span></span></code></pre>
+<h2 id="look-at-whats-running">Look at what’s running</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ps</span><span style="color:#6A737D;--shiki-dark:#6A737D">              # running containers</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ps</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -a</span><span style="color:#6A737D;--shiki-dark:#6A737D">           # include stopped ones</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> logs</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -f</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> web</span><span style="color:#6A737D;--shiki-dark:#6A737D">     # follow the container's output</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> exec</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -it</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> web</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> sh</span><span style="color:#6A737D;--shiki-dark:#6A737D"> # open a shell inside it</span></span></code></pre>
+<p><code>docker logs</code> shows what the main process wrote to standard output and standard error. That is why containerized applications usually log there and not to a file.</p>
+<p><code>docker exec</code> starts an extra process in a container that is already running. It’s for looking around. Anything you change by hand is lost when the container is replaced.</p>
+<h2 id="stop-and-remove-it">Stop and remove it</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> stop</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> web</span><span style="color:#6A737D;--shiki-dark:#6A737D">    # ask it to stop</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> start</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> web</span><span style="color:#6A737D;--shiki-dark:#6A737D">   # start the same container again</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> rm</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> web</span><span style="color:#6A737D;--shiki-dark:#6A737D">      # delete it (stop it first)</span></span></code></pre>
+<p><code>docker stop</code> sends <code>SIGTERM</code> so the application can finish cleanly. If it’s still running after 10 seconds, Docker sends <code>SIGKILL</code>.</p>
+<p>Stopping and removing are different. A stopped container still exists, with its files and logs, and <code>docker ps -a</code> still lists it. <code>docker rm</code> deletes it along with anything written inside it. The image stays until you remove it with <code>docker image rm</code>.</p>
+<h2 id="a-common-mistake-the-container-that-exits-immediately">A common mistake: the container that exits immediately</h2>
+<p>You run a container, and <code>docker ps</code> shows nothing. Try:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> run</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -d</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --name</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> test</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> alpine</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ps</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -a</span></span></code></pre>
+<p>The container is there, already exited. Nothing crashed. <strong>A container lives as long as its main process.</strong> Alpine’s default command is a shell, and a shell with no terminal attached has nothing to do, so it ends and the container ends with it.</p>
+<p>When a container won’t stay up, check these two things first:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ps</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -a</span><span style="color:#6A737D;--shiki-dark:#6A737D">       # the exit code, in the STATUS column</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> logs</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> test</span><span style="color:#6A737D;--shiki-dark:#6A737D">   # whatever it said before it stopped</span></span></code></pre>
+<p>Exit code 0 means the process finished normally, so the question is why it had nothing left to do. Any other code is an error, and the logs usually explain it.</p>
+<p>Next: <a href="/blog/writing-a-dockerfile/">writing a Dockerfile</a>, to build an image of your own.</p>
+<h2 id="documentation">Documentation</h2>
+<ul>
+<li><a href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-an-image/">What is a container?</a></li>
+<li><a href="https://docs.docker.com/reference/cli/docker/container/run/">docker container run</a></li>
+<li><a href="https://docs.docker.com/reference/cli/docker/container/stop/">docker container stop</a></li>
+</ul> </div> <aside class="bg-muted mt-10 rounded-lg p-6 text-sm"> <p class="mb-2 font-semibold">Docker Fundamentals</p> <ol class="list-inside list-decimal space-y-1"> <li> <span>Docker Basics: Images and Containers (this post)</span> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/writing-a-dockerfile/"> Docker Basics: Writing a Dockerfile </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/docker-volumes-and-bind-mounts/"> Docker Basics: Volumes and Bind Mounts </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/docker-networking-basics/"> Docker Basics: Networking </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/docker-compose-basics/"> Docker Basics: Docker Compose </a> </li> </ol> </aside> <div class="mt-8 flex flex-wrap items-center justify-between gap-6 sm:mt-12"> <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm"> <a class="hover:underline" href="/tags/docker/">#Docker</a><a class="hover:underline" href="/tags/containers/">#Containers</a> </div> <button id="share" class="border-ink hover:bg-muted inline-flex cursor-pointer items-center justify-center rounded-full border px-6 py-2 text-sm leading-tight font-medium transition-colors" aria-label="Copy link to this post">
+Share
+</button> </div> </article> <div class="my-16 sm:my-24"> <h2 class="mb-12 text-lg font-medium sm:mb-16 sm:text-xl">Read Next</h2> <a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/docker-compose-basics/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Docker Basics: Docker Compose</h3> <div class="mt-1 text-sm leading-normal">August 18, 2026</div> <div class="mt-3 text-sm leading-normal">Describe an application and its database in one file, start both with one command, and avoid the startup-order trap.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a><a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/docker-networking-basics/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Docker Basics: Networking</h3> <div class="mt-1 text-sm leading-normal">August 4, 2026</div> <div class="mt-3 text-sm leading-normal">How containers reach each other by name, what publishing a port really does, and why localhost inside a container isn&#39;t your machine.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a> </div> </main> <footer class="mx-auto w-full max-w-3xl border-t border-dashed border-ink pt-10 pb-12 text-sm sm:pt-12 sm:pb-16"> <div class="mb-4 flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="/about/">About</a><a class="decoration-1 underline-offset-4 hover:underline" href="/Andrew_Caskey_Resume.pdf">Resume</a><a class="decoration-1 underline-offset-4 hover:underline" href="/rss.xml">RSS</a> </div> <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"> <div class="flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="https://github.com/andrewcaskey" target="_blank" rel="noopener"> GitHub </a><a class="decoration-1 underline-offset-4 hover:underline" href="https://www.linkedin.com/in/andrew-caskey/" target="_blank" rel="noopener"> LinkedIn </a> </div> <p>&copy; 2026 Andrew Caskey. All rights reserved.</p> </div> </footer> </div> <script>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script> </body> </html> <script>
+  document.getElementById("share").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    setTimeout(() => (button.textContent = "Share"), 2000);
+  });
+</script>

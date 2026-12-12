@@ -1,0 +1,102 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Docker Basics: Volumes and Bind Mounts · Andrew Caskey</title><meta name="description" content="Why data disappears with a container, when to use a volume or a bind mount, and what happens when you mount over files that are already there."><link rel="canonical" href="https://andrewcaskey.com/blog/docker-volumes-and-bind-mounts/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="sitemap" href="/sitemap-index.xml"><link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Andrew Caskey — RSS"><meta property="og:type" content="article"><meta property="og:url" content="https://andrewcaskey.com/blog/docker-volumes-and-bind-mounts/"><meta property="og:title" content="Docker Basics: Volumes and Bind Mounts · Andrew Caskey"><meta property="og:description" content="Why data disappears with a container, when to use a volume or a bind mount, and what happens when you mount over files that are already there."><meta property="og:site_name" content="Andrew Caskey"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Docker Basics: Volumes and Bind Mounts · Andrew Caskey"><meta name="twitter:description" content="Why data disappears with a container, when to use a volume or a bind mount, and what happens when you mount over files that are already there."><script>
+      (() => {
+        const saved = localStorage.getItem("theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script><link rel="stylesheet" href="/_astro/about.DFiYh3nS.css"></head> <body class="bg-paper text-ink"> <div class="flex min-h-screen flex-col px-4 md:px-8"> <nav class="pt-4 pb-12 sm:pb-20 md:pt-8" aria-label="Primary navigation"> <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4"> <ul class="flex flex-wrap gap-x-6 gap-y-1"> <li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/"> Home </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/projects/"> Projects </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline underline" href="/blog/" aria-current="page"> Blog </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/tags/"> Tags </a> </li> </ul> <button id="theme-toggle" class="-mr-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center" aria-label="Change color scheme"> <svg class="h-4 w-4 fill-current" viewBox="0 0 16 16" aria-hidden="true"> <circle cx="8" cy="8" r="8"></circle> </svg> </button> </div> </nav> <header class="mx-auto mb-12 flex w-full max-w-3xl items-center gap-4 sm:mb-16"> <a href="/" aria-label="Andrew Caskey — home"> <span class="border-ink flex aspect-square w-14 items-center justify-center rounded-full border text-lg font-semibold tracking-tight sm:w-16 sm:text-xl"> AC </span> </a> <div class="grow"> <p class="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">Andrew Caskey</p> <p class="mt-1 text-sm leading-tight">Cloud Infrastructure &amp; Observability Engineer</p> </div> </header> <main class="mx-auto w-full max-w-3xl grow">  <article class="mb-16 sm:mb-24"> <header class="mb-8"> <h1 class="text-2xl leading-tight font-semibold tracking-tight sm:text-4xl sm:leading-tight"> Docker Basics: Volumes and Bind Mounts </h1> <div class="mt-4 text-sm"> <time datetime="2026-07-21T00:00:00.000Z">July 21, 2026</time> <span>  
+&middot; Docker Fundamentals, part 3 of 5 </span> </div> </header> <div class="prose max-w-none"> <p>An image is read-only. When a container starts, Docker adds one thin writable layer on top, and everything the container writes goes there. Remove the container and that layer goes with it.</p>
+<p>That’s fine for an application you can recreate at any time. It isn’t fine for a database. Data that has to survive needs to live outside the container, in a <strong>mount</strong>.</p>
+<h2 id="the-three-kinds-youll-use">The three kinds you’ll use</h2>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Where the data lives</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Volume</td>
+<td>Storage managed by Docker</td>
+<td>Databases, uploads, anything persistent</td>
+</tr>
+<tr>
+<td>Bind mount</td>
+<td>A path you choose on the host</td>
+<td>Source code in development, config files</td>
+</tr>
+<tr>
+<td>tmpfs</td>
+<td>The host’s memory</td>
+<td>Temporary data that shouldn’t reach disk</td>
+</tr>
+</tbody>
+</table>
+<p>To the application inside the container they all look like an ordinary directory.</p>
+<h2 id="volumes">Volumes</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> volume</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> create</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> app-data</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> run</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -d</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --name</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> db</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> \</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">  --mount</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> type=volume,src=app-data,dst=/var/lib/postgresql/data</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> \</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">  -e</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> POSTGRES_PASSWORD=change-me</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> \</span></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">  postgres:17</span></span></code></pre>
+<p>Remove the container, start a new one with the same <code>--mount</code>, and the database is still there. The volume has its own lifetime and stays until you delete it:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> volume</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ls</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> volume</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> inspect</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> app-data</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> volume</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> rm</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> app-data</span><span style="color:#6A737D;--shiki-dark:#6A737D">     # deletes the data</span></span></code></pre>
+<p>The path inside the container matters. Mount the volume anywhere other than where the application writes, and the data won’t be in it. For Postgres 17 and earlier it’s <code>/var/lib/postgresql/data</code>. From version 18 the image uses <code>/var/lib/postgresql</code>. The image’s page on Docker Hub is the place to check.</p>
+<h2 id="bind-mounts">Bind mounts</h2>
+<p>A bind mount puts a host directory inside the container. Both sides see the same files, so an edit on one side shows up on the other immediately:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> run</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --rm</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -it</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> \</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">  --mount</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> type=bind,src="$(</span><span style="color:#005CC5;--shiki-dark:#79B8FF">pwd</span><span style="color:#032F62;--shiki-dark:#9ECBFF">)",dst=/app</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> \</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">  -w</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /app</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> \</span></span>
+<span class="line"><span style="color:#032F62;--shiki-dark:#9ECBFF">  node:24-slim</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> bash</span></span></code></pre>
+<p>That makes them useful in development: edit in your usual editor, run inside the container.</p>
+<p>It also means the container can change or delete your real files, because bind mounts are writable by default. If it only needs to read them, add <code>readonly</code>:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">--mount</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> type=bind,src="$(</span><span style="color:#005CC5;--shiki-dark:#79B8FF">pwd</span><span style="color:#032F62;--shiki-dark:#9ECBFF">)/nginx.conf",dst=/etc/nginx/nginx.conf,readonly</span></span></code></pre>
+<h2 id="-v-or---mount"><code>-v</code> or <code>--mount</code>?</h2>
+<p>You’ll see the shorter <code>-v</code> form everywhere:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">-v</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> app-data:/var/lib/postgresql/data</span><span style="color:#6A737D;--shiki-dark:#6A737D">    # a name, so a volume</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">-v</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> "$(</span><span style="color:#005CC5;--shiki-dark:#79B8FF">pwd</span><span style="color:#032F62;--shiki-dark:#9ECBFF">)":/app</span><span style="color:#6A737D;--shiki-dark:#6A737D">                        # a path, so a bind mount</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">-v</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> "$(</span><span style="color:#005CC5;--shiki-dark:#79B8FF">pwd</span><span style="color:#032F62;--shiki-dark:#9ECBFF">)":/app:ro</span><span style="color:#6A737D;--shiki-dark:#6A737D">                     # read-only</span></span></code></pre>
+<p>Both work, with one useful difference. If the host path doesn’t exist, <code>-v</code> quietly creates an empty <strong>directory</strong> there, while <code>--mount</code> stops with an error. A typo in a <code>-v</code> path to a config file gives you a directory where the file should be and a confusing failure later. <code>--mount</code> is longer, but it tells you straight away.</p>
+<h2 id="a-common-mistake-mounting-over-existing-files">A common mistake: mounting over existing files</h2>
+<p>What happens to files already in the image at the path you mount over? It depends on the type:</p>
+<ul>
+<li><strong>Bind mount:</strong> the image’s files are hidden. You see only what’s in the host directory.</li>
+<li><strong>Empty volume:</strong> Docker first copies the image’s files into the volume, so they appear to still be there.</li>
+<li><strong>Volume that already has data:</strong> the image’s files are hidden, as with a bind mount.</li>
+</ul>
+<p>The first case catches people in development. The image has <code>/app/node_modules</code> from its build, you bind mount your project onto <code>/app</code>, and the application can’t find its dependencies. They’re still in the image, underneath the mount.</p>
+<p>The third explains a different puzzle: you rebuild an image with new files, but the container keeps showing the old ones. The volume was filled the first time and isn’t refreshed.</p>
+<h2 id="cleaning-up">Cleaning up</h2>
+<p>Removing a container doesn’t remove its named volumes, so they pile up. <code>docker volume prune</code> removes unused volumes. By default it takes only anonymous ones, and <code>--all</code> includes named ones. Check <code>docker volume ls</code> first, because there’s no undo.</p>
+<p>Next: <a href="/blog/docker-networking-basics/">networking</a>, and how containers find each other.</p>
+<h2 id="documentation">Documentation</h2>
+<ul>
+<li><a href="https://docs.docker.com/engine/storage/">Storage</a></li>
+<li><a href="https://docs.docker.com/engine/storage/volumes/">Volumes</a></li>
+<li><a href="https://docs.docker.com/engine/storage/bind-mounts/">Bind mounts</a></li>
+<li><a href="https://hub.docker.com/_/postgres">postgres image</a></li>
+</ul> </div> <aside class="bg-muted mt-10 rounded-lg p-6 text-sm"> <p class="mb-2 font-semibold">Docker Fundamentals</p> <ol class="list-inside list-decimal space-y-1"> <li> <a class="underline decoration-1 underline-offset-4" href="/blog/docker-images-and-containers/"> Docker Basics: Images and Containers </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/writing-a-dockerfile/"> Docker Basics: Writing a Dockerfile </a> </li><li> <span>Docker Basics: Volumes and Bind Mounts (this post)</span> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/docker-networking-basics/"> Docker Basics: Networking </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/docker-compose-basics/"> Docker Basics: Docker Compose </a> </li> </ol> </aside> <div class="mt-8 flex flex-wrap items-center justify-between gap-6 sm:mt-12"> <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm"> <a class="hover:underline" href="/tags/docker/">#Docker</a><a class="hover:underline" href="/tags/containers/">#Containers</a> </div> <button id="share" class="border-ink hover:bg-muted inline-flex cursor-pointer items-center justify-center rounded-full border px-6 py-2 text-sm leading-tight font-medium transition-colors" aria-label="Copy link to this post">
+Share
+</button> </div> </article> <div class="my-16 sm:my-24"> <h2 class="mb-12 text-lg font-medium sm:mb-16 sm:text-xl">Read Next</h2> <a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/docker-compose-basics/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Docker Basics: Docker Compose</h3> <div class="mt-1 text-sm leading-normal">August 18, 2026</div> <div class="mt-3 text-sm leading-normal">Describe an application and its database in one file, start both with one command, and avoid the startup-order trap.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a><a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/docker-networking-basics/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Docker Basics: Networking</h3> <div class="mt-1 text-sm leading-normal">August 4, 2026</div> <div class="mt-3 text-sm leading-normal">How containers reach each other by name, what publishing a port really does, and why localhost inside a container isn&#39;t your machine.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a> </div> </main> <footer class="mx-auto w-full max-w-3xl border-t border-dashed border-ink pt-10 pb-12 text-sm sm:pt-12 sm:pb-16"> <div class="mb-4 flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="/about/">About</a><a class="decoration-1 underline-offset-4 hover:underline" href="/Andrew_Caskey_Resume.pdf">Resume</a><a class="decoration-1 underline-offset-4 hover:underline" href="/rss.xml">RSS</a> </div> <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"> <div class="flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="https://github.com/andrewcaskey" target="_blank" rel="noopener"> GitHub </a><a class="decoration-1 underline-offset-4 hover:underline" href="https://www.linkedin.com/in/andrew-caskey/" target="_blank" rel="noopener"> LinkedIn </a> </div> <p>&copy; 2026 Andrew Caskey. All rights reserved.</p> </div> </footer> </div> <script>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script> </body> </html> <script>
+  document.getElementById("share").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    setTimeout(() => (button.textContent = "Share"), 2000);
+  });
+</script>

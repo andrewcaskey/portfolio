@@ -1,0 +1,149 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux Basics: Finding Your Way Around the Filesystem · Andrew Caskey</title><meta name="description" content="What lives in /etc, /var, /usr, /tmp and /proc, and where to look first when you log in to an unfamiliar server."><link rel="canonical" href="https://andrewcaskey.com/blog/linux-filesystem-layout/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="sitemap" href="/sitemap-index.xml"><link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Andrew Caskey — RSS"><meta property="og:type" content="article"><meta property="og:url" content="https://andrewcaskey.com/blog/linux-filesystem-layout/"><meta property="og:title" content="Linux Basics: Finding Your Way Around the Filesystem · Andrew Caskey"><meta property="og:description" content="What lives in /etc, /var, /usr, /tmp and /proc, and where to look first when you log in to an unfamiliar server."><meta property="og:site_name" content="Andrew Caskey"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Linux Basics: Finding Your Way Around the Filesystem · Andrew Caskey"><meta name="twitter:description" content="What lives in /etc, /var, /usr, /tmp and /proc, and where to look first when you log in to an unfamiliar server."><script>
+      (() => {
+        const saved = localStorage.getItem("theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script><link rel="stylesheet" href="/_astro/about.DFiYh3nS.css"></head> <body class="bg-paper text-ink"> <div class="flex min-h-screen flex-col px-4 md:px-8"> <nav class="pt-4 pb-12 sm:pb-20 md:pt-8" aria-label="Primary navigation"> <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4"> <ul class="flex flex-wrap gap-x-6 gap-y-1"> <li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/"> Home </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/projects/"> Projects </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline underline" href="/blog/" aria-current="page"> Blog </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/tags/"> Tags </a> </li> </ul> <button id="theme-toggle" class="-mr-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center" aria-label="Change color scheme"> <svg class="h-4 w-4 fill-current" viewBox="0 0 16 16" aria-hidden="true"> <circle cx="8" cy="8" r="8"></circle> </svg> </button> </div> </nav> <header class="mx-auto mb-12 flex w-full max-w-3xl items-center gap-4 sm:mb-16"> <a href="/" aria-label="Andrew Caskey — home"> <span class="border-ink flex aspect-square w-14 items-center justify-center rounded-full border text-lg font-semibold tracking-tight sm:w-16 sm:text-xl"> AC </span> </a> <div class="grow"> <p class="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">Andrew Caskey</p> <p class="mt-1 text-sm leading-tight">Cloud Infrastructure &amp; Observability Engineer</p> </div> </header> <main class="mx-auto w-full max-w-3xl grow">  <article class="mb-16 sm:mb-24"> <header class="mb-8"> <h1 class="text-2xl leading-tight font-semibold tracking-tight sm:text-4xl sm:leading-tight"> Linux Basics: Finding Your Way Around the Filesystem </h1> <div class="mt-4 text-sm"> <time datetime="2026-09-01T00:00:00.000Z">September 1, 2026</time> <span>  
+&middot; Linux Fundamentals, part 1 of 5 </span> </div> </header> <div class="prose max-w-none"> <p>Linux has no drive letters. Everything hangs off one directory, <code>/</code>, and other disks are attached somewhere beneath it. The layout is a convention shared by most distributions, so once you know it, you can find things on a server you’ve never seen before.</p>
+<p>It’s documented on the machine itself. Run <code>man hier</code>.</p>
+<h2 id="the-directories-that-matter">The directories that matter</h2>
+<table>
+<thead>
+<tr>
+<th>Directory</th>
+<th>What’s in it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/etc</code></td>
+<td>Configuration for this machine</td>
+</tr>
+<tr>
+<td><code>/usr</code></td>
+<td>Installed programs and libraries</td>
+</tr>
+<tr>
+<td><code>/var</code></td>
+<td>Data that changes and grows: logs, databases, queues</td>
+</tr>
+<tr>
+<td><code>/home</code></td>
+<td>Users’ own directories</td>
+</tr>
+<tr>
+<td><code>/root</code></td>
+<td>The root user’s home directory</td>
+</tr>
+<tr>
+<td><code>/tmp</code></td>
+<td>Temporary files, which can be deleted without notice</td>
+</tr>
+<tr>
+<td><code>/run</code></td>
+<td>Information about the system since it booted</td>
+</tr>
+<tr>
+<td><code>/opt</code></td>
+<td>Add-on software packages</td>
+</tr>
+<tr>
+<td><code>/boot</code></td>
+<td>Files needed to boot, including the kernel</td>
+</tr>
+<tr>
+<td><code>/dev</code></td>
+<td>Devices, represented as files</td>
+</tr>
+<tr>
+<td><code>/proc</code>, <code>/sys</code></td>
+<td>Live information from the kernel</td>
+</tr>
+</tbody>
+</table>
+<p>The split follows a simple idea. <code>/usr</code> is what was installed, <code>/etc</code> is how this machine is configured, and <code>/var</code> is what it has produced since. That tells you what to back up: packages can be reinstalled, but <code>/etc</code>, <code>/home</code> and much of <code>/var</code> can’t.</p>
+<h2 id="where-programs-live">Where programs live</h2>
+<p>Programs from your distribution’s packages are in <code>/usr/bin</code>, with administration tools in <code>/usr/sbin</code>. Software you install yourself usually goes in <code>/usr/local/bin</code>, which keeps it away from the files the package manager owns.</p>
+<p>On many current distributions <code>/bin</code> is just a link to <code>/usr/bin</code>:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="console"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">$ ls -ld /bin</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">lrwxrwxrwx 1 root root 7 Apr 22  2024 /bin -> usr/bin</span></span></code></pre>
+<p>To find out which program a command runs, use <code>command -v</code>:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="console"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">$ command -v ss</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">/usr/bin/ss</span></span></code></pre>
+<h2 id="proc-isnt-on-disk">/proc isn’t on disk</h2>
+<p><code>/proc</code> looks like a directory full of files, but the kernel generates the contents when you read them. There’s a numbered directory for each running process:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">cat</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /proc/meminfo</span><span style="color:#6A737D;--shiki-dark:#6A737D">          # memory, in detail</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">cat</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /proc/loadavg</span><span style="color:#6A737D;--shiki-dark:#6A737D">          # load average</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ls</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -l</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /proc/1234/exe</span><span style="color:#6A737D;--shiki-dark:#6A737D">       # which program process 1234 is running</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">sudo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ls</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -l</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /proc/1234/fd</span><span style="color:#6A737D;--shiki-dark:#6A737D">   # which files it has open</span></span></code></pre>
+<p>Tools such as <code>ps</code> and <code>free</code> get their information from here. <code>/proc/self</code> always refers to whichever process is reading it.</p>
+<h2 id="where-to-look-first">Where to look first</h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Look in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How is this service configured?</td>
+<td><code>/etc/&#x3C;service>/</code></td>
+</tr>
+<tr>
+<td>What did it log?</td>
+<td><code>/var/log/</code>, or <code>journalctl</code> on systemd systems</td>
+</tr>
+<tr>
+<td>Where does it keep its data?</td>
+<td><code>/var/lib/&#x3C;service>/</code></td>
+</tr>
+<tr>
+<td>What services did an admin add?</td>
+<td><code>/etc/systemd/system/</code></td>
+</tr>
+<tr>
+<td>What is this machine running?</td>
+<td><code>/etc/os-release</code></td>
+</tr>
+</tbody>
+</table>
+<p>A package can put things elsewhere, but these are the right first guesses.</p>
+<h2 id="a-common-mistake-deleting-a-big-log-file">A common mistake: deleting a big log file</h2>
+<p>The disk is full. <code>df</code> says so, and <code>du</code> helps find the cause:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">df</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -h</span><span style="color:#6A737D;--shiki-dark:#6A737D">                                     # how full each filesystem is</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">sudo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> du</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -xh</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --max-depth=1</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /var</span><span style="color:#D73A49;--shiki-dark:#F97583"> |</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> sort</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -h</span><span style="color:#6A737D;--shiki-dark:#6A737D">  # what's using the space</span></span></code></pre>
+<p>You find a huge file in <code>/var/log</code>, delete it with <code>rm</code>, and <code>df</code> still reports a full disk.</p>
+<p><code>rm</code> removes the <strong>name</strong>. If a process still has the file open, the data stays until that process closes it. So the service goes on writing to a file you can no longer see. Find these with:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">sudo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> lsof</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> +L1</span><span style="color:#6A737D;--shiki-dark:#6A737D">     # open files with no remaining name</span></span></code></pre>
+<p>Restarting the service, or telling it to reopen its logs, releases the space. If you need the space right away and can’t restart anything, empty the file instead of deleting it:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">sudo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> truncate</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -s</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 0</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> /var/log/example.log</span></span></code></pre>
+<p>Either way, check why the file grew. Logs are normally rotated automatically, so a huge one usually means that rotation isn’t set up or that something is logging far too much.</p>
+<p>Next: <a href="/blog/linux-file-permissions/">file permissions</a>.</p>
+<h2 id="documentation">Documentation</h2>
+<ul>
+<li><a href="https://man7.org/linux/man-pages/man7/hier.7.html">hier(7)</a>: the filesystem layout</li>
+<li><a href="https://man7.org/linux/man-pages/man5/proc.5.html">proc(5)</a>: what’s in <code>/proc</code></li>
+<li><a href="https://man7.org/linux/man-pages/man2/unlink.2.html">unlink(2)</a>: what happens when a file is deleted</li>
+</ul> </div> <aside class="bg-muted mt-10 rounded-lg p-6 text-sm"> <p class="mb-2 font-semibold">Linux Fundamentals</p> <ol class="list-inside list-decimal space-y-1"> <li> <span>Linux Basics: Finding Your Way Around the Filesystem (this post)</span> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-file-permissions/"> Linux Basics: File Permissions </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-processes-and-signals/"> Linux Basics: Processes and Signals </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-systemd-services-and-logs/"> Linux Basics: systemd Services and Logs </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-networking-commands/"> Linux Basics: Networking Commands </a> </li> </ol> </aside> <div class="mt-8 flex flex-wrap items-center justify-between gap-6 sm:mt-12"> <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm"> <a class="hover:underline" href="/tags/linux/">#Linux</a><a class="hover:underline" href="/tags/operations/">#Operations</a> </div> <button id="share" class="border-ink hover:bg-muted inline-flex cursor-pointer items-center justify-center rounded-full border px-6 py-2 text-sm leading-tight font-medium transition-colors" aria-label="Copy link to this post">
+Share
+</button> </div> </article> <div class="my-16 sm:my-24"> <h2 class="mb-12 text-lg font-medium sm:mb-16 sm:text-xl">Read Next</h2> <a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/linux-networking-commands/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Linux Basics: Networking Commands</h3> <div class="mt-1 text-sm leading-normal">October 27, 2026</div> <div class="mt-3 text-sm leading-normal">A short, ordered way to answer &quot;why can&#39;t I connect?&quot; using getent, ip, ss and curl.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a><a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/linux-systemd-services-and-logs/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Linux Basics: systemd Services and Logs</h3> <div class="mt-1 text-sm leading-normal">October 13, 2026</div> <div class="mt-3 text-sm leading-normal">Managing services with systemctl, writing a small unit file, reading logs with journalctl, and the difference between reload and daemon-reload.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a> </div> </main> <footer class="mx-auto w-full max-w-3xl border-t border-dashed border-ink pt-10 pb-12 text-sm sm:pt-12 sm:pb-16"> <div class="mb-4 flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="/about/">About</a><a class="decoration-1 underline-offset-4 hover:underline" href="/Andrew_Caskey_Resume.pdf">Resume</a><a class="decoration-1 underline-offset-4 hover:underline" href="/rss.xml">RSS</a> </div> <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"> <div class="flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="https://github.com/andrewcaskey" target="_blank" rel="noopener"> GitHub </a><a class="decoration-1 underline-offset-4 hover:underline" href="https://www.linkedin.com/in/andrew-caskey/" target="_blank" rel="noopener"> LinkedIn </a> </div> <p>&copy; 2026 Andrew Caskey. All rights reserved.</p> </div> </footer> </div> <script>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script> </body> </html> <script>
+  document.getElementById("share").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    setTimeout(() => (button.textContent = "Share"), 2000);
+  });
+</script>

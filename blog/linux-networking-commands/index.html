@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux Basics: Networking Commands · Andrew Caskey</title><meta name="description" content="A short, ordered way to answer &#34;why can't I connect?&#34; using getent, ip, ss and curl."><link rel="canonical" href="https://andrewcaskey.com/blog/linux-networking-commands/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="sitemap" href="/sitemap-index.xml"><link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Andrew Caskey — RSS"><meta property="og:type" content="article"><meta property="og:url" content="https://andrewcaskey.com/blog/linux-networking-commands/"><meta property="og:title" content="Linux Basics: Networking Commands · Andrew Caskey"><meta property="og:description" content="A short, ordered way to answer &#34;why can't I connect?&#34; using getent, ip, ss and curl."><meta property="og:site_name" content="Andrew Caskey"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Linux Basics: Networking Commands · Andrew Caskey"><meta name="twitter:description" content="A short, ordered way to answer &#34;why can't I connect?&#34; using getent, ip, ss and curl."><script>
+      (() => {
+        const saved = localStorage.getItem("theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script><link rel="stylesheet" href="/_astro/about.DFiYh3nS.css"></head> <body class="bg-paper text-ink"> <div class="flex min-h-screen flex-col px-4 md:px-8"> <nav class="pt-4 pb-12 sm:pb-20 md:pt-8" aria-label="Primary navigation"> <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4"> <ul class="flex flex-wrap gap-x-6 gap-y-1"> <li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/"> Home </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/projects/"> Projects </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline underline" href="/blog/" aria-current="page"> Blog </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/tags/"> Tags </a> </li> </ul> <button id="theme-toggle" class="-mr-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center" aria-label="Change color scheme"> <svg class="h-4 w-4 fill-current" viewBox="0 0 16 16" aria-hidden="true"> <circle cx="8" cy="8" r="8"></circle> </svg> </button> </div> </nav> <header class="mx-auto mb-12 flex w-full max-w-3xl items-center gap-4 sm:mb-16"> <a href="/" aria-label="Andrew Caskey — home"> <span class="border-ink flex aspect-square w-14 items-center justify-center rounded-full border text-lg font-semibold tracking-tight sm:w-16 sm:text-xl"> AC </span> </a> <div class="grow"> <p class="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">Andrew Caskey</p> <p class="mt-1 text-sm leading-tight">Cloud Infrastructure &amp; Observability Engineer</p> </div> </header> <main class="mx-auto w-full max-w-3xl grow">  <article class="mb-16 sm:mb-24"> <header class="mb-8"> <h1 class="text-2xl leading-tight font-semibold tracking-tight sm:text-4xl sm:leading-tight"> Linux Basics: Networking Commands </h1> <div class="mt-4 text-sm"> <time datetime="2026-10-27T00:00:00.000Z">October 27, 2026</time> <span>  
+&middot; Linux Fundamentals, part 5 of 5 </span> </div> </header> <div class="prose max-w-none"> <p>“I can’t connect” has only a few possible causes. The name doesn’t resolve, there’s no route, nothing is listening, or something in between is blocking it. Checking them in order is faster than guessing, and a few commands cover all four.</p>
+<p>Older guides use <code>ifconfig</code>, <code>route</code> and <code>netstat</code>. On current systems <code>ip</code> and <code>ss</code> do those jobs.</p>
+<h2 id="the-commands">The commands</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ip</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -br</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> addr</span><span style="color:#6A737D;--shiki-dark:#6A737D">     # this machine's addresses, one interface per line</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ip</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> route</span><span style="color:#6A737D;--shiki-dark:#6A737D">        # where traffic goes</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ss</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -tln</span><span style="color:#6A737D;--shiki-dark:#6A737D">         # TCP ports something is listening on</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ss</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#6A737D;--shiki-dark:#6A737D">           # established TCP connections</span></span></code></pre>
+<p>The letters for <code>ss</code> are worth learning: <code>-t</code> for TCP, <code>-u</code> for UDP, <code>-l</code> for listening, <code>-n</code> for numbers instead of names, and <code>-p</code> to show the process. For <code>-p</code> you need <code>sudo</code> to see other users’ processes.</p>
+<h2 id="1-does-the-name-resolve">1. Does the name resolve?</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">getent</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ahosts</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> example.com</span></span></code></pre>
+<p>This looks the name up the way most programs do, including entries in <code>/etc/hosts</code>. Tools such as <code>dig</code> ask a DNS server directly, so they can give a different answer from the one your application gets.</p>
+<p>No output means the name didn’t resolve. Check the spelling, <code>/etc/hosts</code> and <code>/etc/resolv.conf</code>. If you get an address, make sure it’s the one you expected. An old entry in <code>/etc/hosts</code> can waste an afternoon.</p>
+<h2 id="2-is-there-a-route">2. Is there a route?</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ip</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> route</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> get</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 192.0.2.10</span></span></code></pre>
+<p>The kernel answers with the route it would use: the gateway (<code>via</code>), the interface (<code>dev</code>) and the source address (<code>src</code>). It sends nothing, so it only tells you what this machine would do, not whether the other end is reachable.</p>
+<p>In the full <code>ip route</code> table, the <code>default</code> line handles everything without a more specific match. If it’s missing, the machine can reach its local network and nothing else.</p>
+<h2 id="3-is-anything-listening">3. Is anything listening?</h2>
+<p>On the server, not the client:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">sudo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> ss</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -tlnp</span></span></code></pre>
+<p>Find the port in the <code>Local Address:Port</code> column. If it isn’t there, the service isn’t running or is using a different port, so go to <a href="/blog/linux-systemd-services-and-logs/">its status and logs</a>.</p>
+<p>If it is there, look at the address in front of the port:</p>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Who can connect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0.0.0.0:8000</code></td>
+<td>Anyone who can reach the machine, over IPv4</td>
+</tr>
+<tr>
+<td><code>[::]:8000</code></td>
+<td>The same over IPv6, and usually IPv4 too</td>
+</tr>
+<tr>
+<td><code>127.0.0.1:8000</code></td>
+<td>Only this machine</td>
+</tr>
+<tr>
+<td><code>10.0.0.5:8000</code></td>
+<td>Only through that address</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-can-you-connect">4. Can you connect?</h2>
+<p>From the client:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">curl</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -v</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --connect-timeout</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 5</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> http://server.example.com:8000/</span></span></code></pre>
+<p><code>-v</code> shows each step, so you can see how far it gets. The kind of failure is the useful part:</p>
+<ul>
+<li><strong>Connection refused:</strong> you got an answer, and it was no. Usually the machine is up but nothing is listening on that address and port. Go back to step 3.</li>
+<li><strong>Timed out:</strong> no answer at all. A firewall may be silently dropping the traffic, the machine may be down, or the address may be wrong.</li>
+<li><strong>An HTTP error such as 404 or 502:</strong> the network is fine. The problem is in the application or a proxy in front of it.</li>
+</ul>
+<p>For a timeout, check the firewall on the server (<code>sudo nft list ruleset</code>, or <code>ufw</code> or <code>firewalld</code> if you use them), and then any outside the machine, such as a cloud security group.</p>
+<p>A failed <code>ping</code> doesn’t prove much, because many networks block it. Test the port you actually need.</p>
+<h2 id="a-common-mistake-listening-on-127001">A common mistake: listening on 127.0.0.1</h2>
+<p>The service is running. <code>curl http://localhost:8000</code> works on the server. From anywhere else, the connection is refused.</p>
+<p>Step 3 shows why: the service is listening on <code>127.0.0.1</code>, which accepts connections only from the same machine. Many programs default to this because it’s the safe choice. Look for a setting called <code>bind</code>, <code>listen</code> or <code>host</code>, and set it to the address you want to serve.</p>
+<p>Before changing it to <code>0.0.0.0</code>, ask whether it should be reachable at all. For a database used only by an application on the same server, <code>127.0.0.1</code> is right. The same trap exists in containers, as covered in <a href="/blog/docker-networking-basics/">Docker networking</a>.</p>
+<p>That ends this series: where things are, who can use them, what’s running, what keeps it running, and how it talks to the rest of the world.</p>
+<h2 id="documentation">Documentation</h2>
+<ul>
+<li><a href="https://man7.org/linux/man-pages/man8/ip.8.html">ip(8)</a> and <a href="https://man7.org/linux/man-pages/man8/ip-route.8.html">ip-route(8)</a>: addresses and routes</li>
+<li><a href="https://man7.org/linux/man-pages/man8/ss.8.html">ss(8)</a>: sockets</li>
+<li><a href="https://man7.org/linux/man-pages/man1/getent.1.html">getent(1)</a>: looking up names</li>
+</ul> </div> <aside class="bg-muted mt-10 rounded-lg p-6 text-sm"> <p class="mb-2 font-semibold">Linux Fundamentals</p> <ol class="list-inside list-decimal space-y-1"> <li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-filesystem-layout/"> Linux Basics: Finding Your Way Around the Filesystem </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-file-permissions/"> Linux Basics: File Permissions </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-processes-and-signals/"> Linux Basics: Processes and Signals </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-systemd-services-and-logs/"> Linux Basics: systemd Services and Logs </a> </li><li> <span>Linux Basics: Networking Commands (this post)</span> </li> </ol> </aside> <div class="mt-8 flex flex-wrap items-center justify-between gap-6 sm:mt-12"> <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm"> <a class="hover:underline" href="/tags/linux/">#Linux</a><a class="hover:underline" href="/tags/operations/">#Operations</a> </div> <button id="share" class="border-ink hover:bg-muted inline-flex cursor-pointer items-center justify-center rounded-full border px-6 py-2 text-sm leading-tight font-medium transition-colors" aria-label="Copy link to this post">
+Share
+</button> </div> </article> <div class="my-16 sm:my-24"> <h2 class="mb-12 text-lg font-medium sm:mb-16 sm:text-xl">Read Next</h2> <a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/linux-systemd-services-and-logs/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Linux Basics: systemd Services and Logs</h3> <div class="mt-1 text-sm leading-normal">October 13, 2026</div> <div class="mt-3 text-sm leading-normal">Managing services with systemctl, writing a small unit file, reading logs with journalctl, and the difference between reload and daemon-reload.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a><a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/linux-processes-and-signals/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Linux Basics: Processes and Signals</h3> <div class="mt-1 text-sm leading-normal">September 29, 2026</div> <div class="mt-3 text-sm leading-normal">Reading ps output, what the process states mean, how to stop a process properly, and why you can&#39;t kill a zombie.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a> </div> </main> <footer class="mx-auto w-full max-w-3xl border-t border-dashed border-ink pt-10 pb-12 text-sm sm:pt-12 sm:pb-16"> <div class="mb-4 flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="/about/">About</a><a class="decoration-1 underline-offset-4 hover:underline" href="/Andrew_Caskey_Resume.pdf">Resume</a><a class="decoration-1 underline-offset-4 hover:underline" href="/rss.xml">RSS</a> </div> <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"> <div class="flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="https://github.com/andrewcaskey" target="_blank" rel="noopener"> GitHub </a><a class="decoration-1 underline-offset-4 hover:underline" href="https://www.linkedin.com/in/andrew-caskey/" target="_blank" rel="noopener"> LinkedIn </a> </div> <p>&copy; 2026 Andrew Caskey. All rights reserved.</p> </div> </footer> </div> <script>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script> </body> </html> <script>
+  document.getElementById("share").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    setTimeout(() => (button.textContent = "Share"), 2000);
+  });
+</script>

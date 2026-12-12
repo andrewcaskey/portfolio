@@ -1,0 +1,118 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Docker Basics: Writing a Dockerfile · Andrew Caskey</title><meta name="description" content="The instructions you need for a first Dockerfile, why their order decides how fast it builds, and what belongs in .dockerignore."><link rel="canonical" href="https://andrewcaskey.com/blog/writing-a-dockerfile/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="sitemap" href="/sitemap-index.xml"><link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Andrew Caskey — RSS"><meta property="og:type" content="article"><meta property="og:url" content="https://andrewcaskey.com/blog/writing-a-dockerfile/"><meta property="og:title" content="Docker Basics: Writing a Dockerfile · Andrew Caskey"><meta property="og:description" content="The instructions you need for a first Dockerfile, why their order decides how fast it builds, and what belongs in .dockerignore."><meta property="og:site_name" content="Andrew Caskey"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Docker Basics: Writing a Dockerfile · Andrew Caskey"><meta name="twitter:description" content="The instructions you need for a first Dockerfile, why their order decides how fast it builds, and what belongs in .dockerignore."><script>
+      (() => {
+        const saved = localStorage.getItem("theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script><link rel="stylesheet" href="/_astro/about.DFiYh3nS.css"></head> <body class="bg-paper text-ink"> <div class="flex min-h-screen flex-col px-4 md:px-8"> <nav class="pt-4 pb-12 sm:pb-20 md:pt-8" aria-label="Primary navigation"> <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4"> <ul class="flex flex-wrap gap-x-6 gap-y-1"> <li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/"> Home </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/projects/"> Projects </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline underline" href="/blog/" aria-current="page"> Blog </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/tags/"> Tags </a> </li> </ul> <button id="theme-toggle" class="-mr-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center" aria-label="Change color scheme"> <svg class="h-4 w-4 fill-current" viewBox="0 0 16 16" aria-hidden="true"> <circle cx="8" cy="8" r="8"></circle> </svg> </button> </div> </nav> <header class="mx-auto mb-12 flex w-full max-w-3xl items-center gap-4 sm:mb-16"> <a href="/" aria-label="Andrew Caskey — home"> <span class="border-ink flex aspect-square w-14 items-center justify-center rounded-full border text-lg font-semibold tracking-tight sm:w-16 sm:text-xl"> AC </span> </a> <div class="grow"> <p class="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">Andrew Caskey</p> <p class="mt-1 text-sm leading-tight">Cloud Infrastructure &amp; Observability Engineer</p> </div> </header> <main class="mx-auto w-full max-w-3xl grow">  <article class="mb-16 sm:mb-24"> <header class="mb-8"> <h1 class="text-2xl leading-tight font-semibold tracking-tight sm:text-4xl sm:leading-tight"> Docker Basics: Writing a Dockerfile </h1> <div class="mt-4 text-sm"> <time datetime="2026-07-07T00:00:00.000Z">July 7, 2026</time> <span>  
+&middot; Docker Fundamentals, part 2 of 5 </span> </div> </header> <div class="prose max-w-none"> <p>A Dockerfile is a list of steps for building an image. Docker runs them from top to bottom and saves the result. Here is a complete one for a small Node.js application:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="dockerfile"><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">FROM</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> node:24-slim</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">WORKDIR</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> /app</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">COPY</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> package.json package-lock.json ./</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">RUN</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> npm ci</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">COPY</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> . .</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">USER</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> node</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">EXPOSE</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> 3000</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">CMD</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> [</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"node"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#032F62;--shiki-dark:#9ECBFF">"src/index.js"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">]</span></span></code></pre>
+<h2 id="what-each-line-does">What each line does</h2>
+<table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FROM</code></td>
+<td>The image to start from</td>
+</tr>
+<tr>
+<td><code>WORKDIR</code></td>
+<td>The directory later instructions run in, created if needed</td>
+</tr>
+<tr>
+<td><code>COPY</code></td>
+<td>Copies files from your project into the image</td>
+</tr>
+<tr>
+<td><code>RUN</code></td>
+<td>Runs a command <strong>while building</strong>, such as installing packages</td>
+</tr>
+<tr>
+<td><code>USER</code></td>
+<td>The user that later steps and the container run as</td>
+</tr>
+<tr>
+<td><code>EXPOSE</code></td>
+<td>Documents the port the application listens on</td>
+</tr>
+<tr>
+<td><code>CMD</code></td>
+<td>The default command <strong>when a container starts</strong></td>
+</tr>
+</tbody>
+</table>
+<p><code>RUN</code> and <code>CMD</code> are the pair people mix up. <code>RUN</code> happens once, at build time, and its result is saved in the image. <code>CMD</code> happens every time a container starts.</p>
+<p><code>EXPOSE</code> doesn’t open anything. You still need <code>-p</code> when you run the container.</p>
+<h2 id="build-and-run-it">Build and run it</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> build</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> todo-app</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> .</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> run</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -d</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --name</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> todo</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -p</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> 3000:3000</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> todo-app</span></span></code></pre>
+<p><code>-t</code> names the image. The <code>.</code> at the end is the <strong>build context</strong>, the directory Docker can copy files from. <code>COPY</code> can’t reach anything outside it.</p>
+<h2 id="why-the-order-matters">Why the order matters</h2>
+<p>Each instruction that changes files creates a layer, and Docker caches layers between builds. A step is reused if neither the instruction nor its inputs have changed. Once one step has to run again, <strong>every step after it runs again too</strong>.</p>
+<p>That’s why the example copies the package files first and the rest of the code later. Compare it with the shorter version:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="dockerfile"><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">COPY</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> . .</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">RUN</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> npm ci</span></span></code></pre>
+<p>Here any edit to any file invalidates the <code>COPY</code>, so every build reinstalls every dependency. In the first version, editing source code leaves the <code>npm ci</code> layer cached, and only a change to the package files triggers an install.</p>
+<p>The rule: put what changes rarely at the top and what changes often at the bottom.</p>
+<p>The cache has one blind spot. For <code>RUN</code>, Docker looks only at the text of the command, so it won’t notice that a newer package has been released. To rebuild everything on a fresh base image:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">docker</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> build</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --pull</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --no-cache</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -t</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> todo-app</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> .</span></span></code></pre>
+<h2 id="add-a-dockerignore">Add a .dockerignore</h2>
+<p><code>COPY . .</code> copies everything in the context, including things you don’t want. A <code>.dockerignore</code> file next to the Dockerfile keeps them out:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="text"><code><span class="line"><span>**/node_modules</span></span>
+<span class="line"><span>.git</span></span>
+<span class="line"><span>.env</span></span></code></pre>
+<p>This keeps builds small, and it keeps secrets such as <code>.env</code> out of the image. Deleting a secret in a later step doesn’t help, because it’s still stored in the earlier layer.</p>
+<h2 id="small-habits-worth-having">Small habits worth having</h2>
+<ul>
+<li><strong>Choose a small base image.</strong> A <code>slim</code> or <code>alpine</code> variant has less to download and less to patch.</li>
+<li><strong>Don’t run as root if you don’t need to.</strong> The official Node image includes a <code>node</code> user, which the example switches to. If the application writes files, that user needs permission on the directory.</li>
+<li><strong>Leave build tools behind.</strong> A multi-stage build compiles in one stage and copies only the result into a clean final image.</li>
+</ul>
+<h2 id="a-common-mistake-the-shell-form-of-cmd">A common mistake: the shell form of CMD</h2>
+<p>These look equivalent:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="dockerfile"><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">CMD</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> node src/index.js</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">CMD</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> [</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"node"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#032F62;--shiki-dark:#9ECBFF">"src/index.js"</span><span style="color:#24292E;--shiki-dark:#E1E4E8">]</span></span></code></pre>
+<p>The first is the shell form. Docker runs it through <code>/bin/sh -c</code>, which puts a shell between Docker and your application. The stop signal may go to the shell and never reach your code, so <code>docker stop</code> waits 10 seconds and then kills it.</p>
+<p>The second is the exec form. It runs your program directly, so it receives the signal. Use that one. The program still has to handle <code>SIGTERM</code> to shut down cleanly, but now it gets the chance.</p>
+<p>Next: <a href="/blog/docker-volumes-and-bind-mounts/">volumes and bind mounts</a>, for data that has to outlive a container.</p>
+<h2 id="documentation">Documentation</h2>
+<ul>
+<li><a href="https://docs.docker.com/get-started/docker-concepts/building-images/writing-a-dockerfile/">Write your first Dockerfile</a></li>
+<li><a href="https://docs.docker.com/get-started/docker-concepts/building-images/understanding-image-layers/">How image layers and the build cache work</a></li>
+<li><a href="https://docs.docker.com/build/building/best-practices/">Building best practices</a></li>
+</ul> </div> <aside class="bg-muted mt-10 rounded-lg p-6 text-sm"> <p class="mb-2 font-semibold">Docker Fundamentals</p> <ol class="list-inside list-decimal space-y-1"> <li> <a class="underline decoration-1 underline-offset-4" href="/blog/docker-images-and-containers/"> Docker Basics: Images and Containers </a> </li><li> <span>Docker Basics: Writing a Dockerfile (this post)</span> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/docker-volumes-and-bind-mounts/"> Docker Basics: Volumes and Bind Mounts </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/docker-networking-basics/"> Docker Basics: Networking </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/docker-compose-basics/"> Docker Basics: Docker Compose </a> </li> </ol> </aside> <div class="mt-8 flex flex-wrap items-center justify-between gap-6 sm:mt-12"> <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm"> <a class="hover:underline" href="/tags/docker/">#Docker</a><a class="hover:underline" href="/tags/containers/">#Containers</a> </div> <button id="share" class="border-ink hover:bg-muted inline-flex cursor-pointer items-center justify-center rounded-full border px-6 py-2 text-sm leading-tight font-medium transition-colors" aria-label="Copy link to this post">
+Share
+</button> </div> </article> <div class="my-16 sm:my-24"> <h2 class="mb-12 text-lg font-medium sm:mb-16 sm:text-xl">Read Next</h2> <a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/docker-compose-basics/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Docker Basics: Docker Compose</h3> <div class="mt-1 text-sm leading-normal">August 18, 2026</div> <div class="mt-3 text-sm leading-normal">Describe an application and its database in one file, start both with one command, and avoid the startup-order trap.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a><a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/docker-networking-basics/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Docker Basics: Networking</h3> <div class="mt-1 text-sm leading-normal">August 4, 2026</div> <div class="mt-3 text-sm leading-normal">How containers reach each other by name, what publishing a port really does, and why localhost inside a container isn&#39;t your machine.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a> </div> </main> <footer class="mx-auto w-full max-w-3xl border-t border-dashed border-ink pt-10 pb-12 text-sm sm:pt-12 sm:pb-16"> <div class="mb-4 flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="/about/">About</a><a class="decoration-1 underline-offset-4 hover:underline" href="/Andrew_Caskey_Resume.pdf">Resume</a><a class="decoration-1 underline-offset-4 hover:underline" href="/rss.xml">RSS</a> </div> <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"> <div class="flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="https://github.com/andrewcaskey" target="_blank" rel="noopener"> GitHub </a><a class="decoration-1 underline-offset-4 hover:underline" href="https://www.linkedin.com/in/andrew-caskey/" target="_blank" rel="noopener"> LinkedIn </a> </div> <p>&copy; 2026 Andrew Caskey. All rights reserved.</p> </div> </footer> </div> <script>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script> </body> </html> <script>
+  document.getElementById("share").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    setTimeout(() => (button.textContent = "Share"), 2000);
+  });
+</script>

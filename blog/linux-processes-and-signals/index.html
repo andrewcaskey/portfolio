@@ -1,0 +1,130 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux Basics: Processes and Signals · Andrew Caskey</title><meta name="description" content="Reading ps output, what the process states mean, how to stop a process properly, and why you can't kill a zombie."><link rel="canonical" href="https://andrewcaskey.com/blog/linux-processes-and-signals/"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="sitemap" href="/sitemap-index.xml"><link rel="alternate" type="application/rss+xml" href="/rss.xml" title="Andrew Caskey — RSS"><meta property="og:type" content="article"><meta property="og:url" content="https://andrewcaskey.com/blog/linux-processes-and-signals/"><meta property="og:title" content="Linux Basics: Processes and Signals · Andrew Caskey"><meta property="og:description" content="Reading ps output, what the process states mean, how to stop a process properly, and why you can't kill a zombie."><meta property="og:site_name" content="Andrew Caskey"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Linux Basics: Processes and Signals · Andrew Caskey"><meta name="twitter:description" content="Reading ps output, what the process states mean, how to stop a process properly, and why you can't kill a zombie."><script>
+      (() => {
+        const saved = localStorage.getItem("theme");
+        const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script><link rel="stylesheet" href="/_astro/about.DFiYh3nS.css"></head> <body class="bg-paper text-ink"> <div class="flex min-h-screen flex-col px-4 md:px-8"> <nav class="pt-4 pb-12 sm:pb-20 md:pt-8" aria-label="Primary navigation"> <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4"> <ul class="flex flex-wrap gap-x-6 gap-y-1"> <li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/"> Home </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/projects/"> Projects </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline underline" href="/blog/" aria-current="page"> Blog </a> </li><li> <a class="py-1 decoration-1 underline-offset-4 hover:underline" href="/tags/"> Tags </a> </li> </ul> <button id="theme-toggle" class="-mr-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center" aria-label="Change color scheme"> <svg class="h-4 w-4 fill-current" viewBox="0 0 16 16" aria-hidden="true"> <circle cx="8" cy="8" r="8"></circle> </svg> </button> </div> </nav> <header class="mx-auto mb-12 flex w-full max-w-3xl items-center gap-4 sm:mb-16"> <a href="/" aria-label="Andrew Caskey — home"> <span class="border-ink flex aspect-square w-14 items-center justify-center rounded-full border text-lg font-semibold tracking-tight sm:w-16 sm:text-xl"> AC </span> </a> <div class="grow"> <p class="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">Andrew Caskey</p> <p class="mt-1 text-sm leading-tight">Cloud Infrastructure &amp; Observability Engineer</p> </div> </header> <main class="mx-auto w-full max-w-3xl grow">  <article class="mb-16 sm:mb-24"> <header class="mb-8"> <h1 class="text-2xl leading-tight font-semibold tracking-tight sm:text-4xl sm:leading-tight"> Linux Basics: Processes and Signals </h1> <div class="mt-4 text-sm"> <time datetime="2026-09-29T00:00:00.000Z">September 29, 2026</time> <span>  
+&middot; Linux Fundamentals, part 3 of 5 </span> </div> </header> <div class="prose max-w-none"> <p>A process is a running program. Each has a number, its PID, and a parent, the process that started it. Follow the parents upward and you reach PID 1, the first process the kernel starts. On most servers that’s systemd.</p>
+<h2 id="see-whats-running">See what’s running</h2>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ps</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> aux</span><span style="color:#6A737D;--shiki-dark:#6A737D">                  # every process, with CPU and memory</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ps</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -ef</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --forest</span><span style="color:#6A737D;--shiki-dark:#6A737D">         # every process, as a tree</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">ps</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> aux</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> --sort=-%mem</span><span style="color:#6A737D;--shiki-dark:#6A737D">     # biggest memory users first</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">pgrep</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -a</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> nginx</span><span style="color:#6A737D;--shiki-dark:#6A737D">          # find by name</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">top</span><span style="color:#6A737D;--shiki-dark:#6A737D">                     # live view</span></span></code></pre>
+<p><code>ps</code> is a snapshot of one moment. Use <code>top</code> to watch things change.</p>
+<p>The <code>STAT</code> column shows what each process is doing:</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>R</code></td>
+<td>Running, or ready to run</td>
+</tr>
+<tr>
+<td><code>S</code></td>
+<td>Sleeping, waiting for something to happen</td>
+</tr>
+<tr>
+<td><code>D</code></td>
+<td>Sleeping and can’t be interrupted, usually waiting for a disk</td>
+</tr>
+<tr>
+<td><code>T</code></td>
+<td>Stopped</td>
+</tr>
+<tr>
+<td><code>Z</code></td>
+<td>Zombie: finished, but not yet cleaned up</td>
+</tr>
+</tbody>
+</table>
+<p>Most processes are in <code>S</code> nearly all the time, which is normal. A web server with no requests is asleep. Several processes stuck in <code>D</code> point to a storage problem, whether that’s a local disk or a network mount.</p>
+<h2 id="signals">Signals</h2>
+<p>You control a process by sending it a signal. These cover most needs:</p>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Number</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SIGTERM</code></td>
+<td>15</td>
+<td>Please stop</td>
+</tr>
+<tr>
+<td><code>SIGKILL</code></td>
+<td>9</td>
+<td>Stop now</td>
+</tr>
+<tr>
+<td><code>SIGINT</code></td>
+<td>2</td>
+<td>Interrupt, what Ctrl+C sends</td>
+</tr>
+<tr>
+<td><code>SIGHUP</code></td>
+<td>1</td>
+<td>Terminal closed. Many services treat it as “reload your configuration”</td>
+</tr>
+</tbody>
+</table>
+<p><code>kill</code> sends a signal, and despite the name the default is the polite one:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="bash"><code><span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">kill</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 1234</span><span style="color:#6A737D;--shiki-dark:#6A737D">          # SIGTERM</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">kill</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -HUP</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 1234</span><span style="color:#6A737D;--shiki-dark:#6A737D">     # SIGHUP</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">kill</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -KILL</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> 1234</span><span style="color:#6A737D;--shiki-dark:#6A737D">    # SIGKILL, the same as kill -9</span></span></code></pre>
+<p>The difference between <code>SIGTERM</code> and <code>SIGKILL</code> matters. A program can catch <code>SIGTERM</code> and use it to finish requests, save data and delete temporary files. <code>SIGKILL</code> can’t be caught, blocked or ignored. The program never finds out; the kernel just ends it.</p>
+<p>So send <code>SIGTERM</code> first, give it a few seconds, and use <code>SIGKILL</code> only if it’s still there.</p>
+<h2 id="exit-codes">Exit codes</h2>
+<p>When a process ends, it leaves a number behind. 0 means success and anything else means failure. If a signal ended it, the shell reports 128 plus the signal number:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="console"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">$ sleep 60 &#x26; </span><span style="color:#005CC5;--shiki-dark:#79B8FF">kill</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> $!</span><span style="color:#24292E;--shiki-dark:#E1E4E8">; </span><span style="color:#005CC5;--shiki-dark:#79B8FF">wait</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> $!</span><span style="color:#24292E;--shiki-dark:#E1E4E8">; </span><span style="color:#005CC5;--shiki-dark:#79B8FF">echo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> "exit </span><span style="color:#005CC5;--shiki-dark:#79B8FF">$?</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">exit 143</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">$ sleep 60 &#x26; </span><span style="color:#005CC5;--shiki-dark:#79B8FF">kill</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> -KILL</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> $!</span><span style="color:#24292E;--shiki-dark:#E1E4E8">; </span><span style="color:#005CC5;--shiki-dark:#79B8FF">wait</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> $!</span><span style="color:#24292E;--shiki-dark:#E1E4E8">; </span><span style="color:#005CC5;--shiki-dark:#79B8FF">echo</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> "exit </span><span style="color:#005CC5;--shiki-dark:#79B8FF">$?</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">exit 137</span></span></code></pre>
+<p>143 is 128 + 15, so <code>SIGTERM</code>. 137 is 128 + 9, so <code>SIGKILL</code>. You’ll see the same numbers from containers, where 137 often means the <a href="/blog/cgroups-v2-container-resource-limits/">memory limit</a> was reached.</p>
+<h2 id="a-common-mistake-trying-to-kill-a-zombie">A common mistake: trying to kill a zombie</h2>
+<p>A process in state <code>Z</code> won’t go away, even with <code>kill -9</code>:</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="console"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">$ ps -o pid,ppid,stat,comm -p 21</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">    PID    PPID STAT COMMAND</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">     21      20 Z    python3</span></span></code></pre>
+<p>It can’t be killed because it’s already dead. When a process ends, the kernel keeps a small record of its exit code until the parent collects it. A zombie is that record. It uses no CPU and almost no memory.</p>
+<p>The problem is the parent, which hasn’t asked for the result. That’s a bug in the parent, so look there, using the <code>PPID</code> column. Once the parent exits, the zombies are handed to PID 1, which cleans them up.</p>
+<p>One zombie is harmless. A number that keeps growing isn’t, because each one holds on to a PID and the supply is limited.</p>
+<p>A process stuck in <code>D</code> can also seem impossible to kill, for a different reason: it’s usually waiting for a device, and the signal isn’t acted on until the wait ends. Fix the disk or network mount, and the process will respond.</p>
+<p>Next: <a href="/blog/linux-systemd-services-and-logs/">systemd services and logs</a>, where something else manages the processes for you.</p>
+<h2 id="documentation">Documentation</h2>
+<ul>
+<li><a href="https://man7.org/linux/man-pages/man1/ps.1.html">ps(1)</a>: listing processes and state codes</li>
+<li><a href="https://man7.org/linux/man-pages/man7/signal.7.html">signal(7)</a>: the signals and their default actions</li>
+<li><a href="https://man7.org/linux/man-pages/man1/kill.1.html">kill(1)</a>: sending signals</li>
+<li><a href="https://man7.org/linux/man-pages/man2/wait.2.html">wait(2)</a>: how parents collect exit codes, and zombies</li>
+</ul> </div> <aside class="bg-muted mt-10 rounded-lg p-6 text-sm"> <p class="mb-2 font-semibold">Linux Fundamentals</p> <ol class="list-inside list-decimal space-y-1"> <li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-filesystem-layout/"> Linux Basics: Finding Your Way Around the Filesystem </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-file-permissions/"> Linux Basics: File Permissions </a> </li><li> <span>Linux Basics: Processes and Signals (this post)</span> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-systemd-services-and-logs/"> Linux Basics: systemd Services and Logs </a> </li><li> <a class="underline decoration-1 underline-offset-4" href="/blog/linux-networking-commands/"> Linux Basics: Networking Commands </a> </li> </ol> </aside> <div class="mt-8 flex flex-wrap items-center justify-between gap-6 sm:mt-12"> <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm"> <a class="hover:underline" href="/tags/linux/">#Linux</a><a class="hover:underline" href="/tags/operations/">#Operations</a> </div> <button id="share" class="border-ink hover:bg-muted inline-flex cursor-pointer items-center justify-center rounded-full border px-6 py-2 text-sm leading-tight font-medium transition-colors" aria-label="Copy link to this post">
+Share
+</button> </div> </article> <div class="my-16 sm:my-24"> <h2 class="mb-12 text-lg font-medium sm:mb-16 sm:text-xl">Read Next</h2> <a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/linux-networking-commands/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Linux Basics: Networking Commands</h3> <div class="mt-1 text-sm leading-normal">October 27, 2026</div> <div class="mt-3 text-sm leading-normal">A short, ordered way to answer &quot;why can&#39;t I connect?&quot; using getent, ip, ss and curl.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a><a class="group mb-10 flex items-start justify-between gap-8 sm:mb-12" href="/blog/linux-systemd-services-and-logs/"> <div class="grow"> <h3 class="text-lg leading-tight font-semibold tracking-tight decoration-dashed decoration-1 underline-offset-4 group-hover:underline sm:text-xl">Linux Basics: systemd Services and Logs</h3> <div class="mt-1 text-sm leading-normal">October 13, 2026</div> <div class="mt-3 text-sm leading-normal">Managing services with systemctl, writing a small unit file, reading logs with journalctl, and the difference between reload and daemon-reload.</div> </div> <div class="hidden opacity-0 transition group-hover:opacity-100 sm:inline-flex sm:shrink-0 sm:items-center sm:gap-1 sm:text-sm" aria-hidden="true"> Read Post &rarr;
+</div> </a> </div> </main> <footer class="mx-auto w-full max-w-3xl border-t border-dashed border-ink pt-10 pb-12 text-sm sm:pt-12 sm:pb-16"> <div class="mb-4 flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="/about/">About</a><a class="decoration-1 underline-offset-4 hover:underline" href="/Andrew_Caskey_Resume.pdf">Resume</a><a class="decoration-1 underline-offset-4 hover:underline" href="/rss.xml">RSS</a> </div> <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"> <div class="flex flex-wrap gap-x-6 gap-y-1"> <a class="decoration-1 underline-offset-4 hover:underline" href="https://github.com/andrewcaskey" target="_blank" rel="noopener"> GitHub </a><a class="decoration-1 underline-offset-4 hover:underline" href="https://www.linkedin.com/in/andrew-caskey/" target="_blank" rel="noopener"> LinkedIn </a> </div> <p>&copy; 2026 Andrew Caskey. All rights reserved.</p> </div> </footer> </div> <script>
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script> </body> </html> <script>
+  document.getElementById("share").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy failed";
+    }
+    setTimeout(() => (button.textContent = "Share"), 2000);
+  });
+</script>
