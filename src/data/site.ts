@@ -1,12 +1,12 @@
 export const site = {
   name: "Andrew Caskey",
   initials: "AC",
-  role: "Cloud Infrastructure & Observability Engineer",
+  role: "Observability Engineer",
   description:
     "Observability, cloud infrastructure and site reliability engineering. Writing about SRE, containers, OpenTelemetry, security and AI.",
   headline: "Monitoring and building reliable systems.",
   bio: [
-    "I'm Andrew Caskey, an Observability Engineer at HealthEquity. I work on monitoring and on building systems that stay reliable.",
+    "I'm Andrew Caskey, an Observability Engineer at HealthEquity. I run the Dynatrace platform for a healthcare benefits company, put monitoring under code for about 50 teams, and carry on-call.",
   ],
   email: "caskeyandrew24@gmail.com",
   location: "Salt Lake City, UT",

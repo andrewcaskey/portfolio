@@ -3,10 +3,10 @@ export const skills = [
     title: "Cloud & Infrastructure as Code",
     points: [
       "Terraform and Ansible for infrastructure provisioning, drift detection, and configuration management",
-      "AWS Certified — hands-on EC2, EKS, S3, CloudWatch, Lambda, and RDS experience",
-      "Multi-cloud deployments across AWS, Azure, GCP, and Hetzner; DNS and edge via Cloudflare",
+      "AWS Certified, with production monitoring of S3, Lambda and Amazon Connect",
+      "Azure as the primary cloud (AKS, Azure Monitor, RBAC), with monitoring as code for ~50 teams",
     ],
-    tools: ["Terraform", "AWS", "Azure", "GCP", "Cloudflare", "Ansible"],
+    tools: ["Terraform", "Azure", "AWS", "Ansible", "Monaco", "Vault"],
   },
   {
     title: "Observability & Monitoring",
@@ -14,16 +14,16 @@ export const skills = [
       "Administered Dynatrace at enterprise scale across 2000+ Linux/Windows hosts",
       "Built ingestion pipelines using Dynatrace OpenPipeline and OpenTelemetry for real-time log and trace collection",
       "Designed alerting policies, SLO frameworks, and DORA metric dashboards",
-      "Experienced with Grafana, Datadog, New Relic, Prometheus, CloudWatch, and PagerDuty",
+      "Experienced with Splunk, Grafana, New Relic, Prometheus, CloudWatch, and PagerDuty",
     ],
-    tools: ["Dynatrace", "OpenTelemetry", "Grafana", "Prometheus", "Datadog", "New Relic"],
+    tools: ["Dynatrace", "OpenTelemetry", "Splunk", "Grafana", "Prometheus", "PagerDuty"],
   },
   {
     title: "DevOps & Orchestration",
     points: [
-      "Managed Kubernetes infrastructure across 10 clusters and 81 nodes in production",
+      "Run observability for 10 Kubernetes (AKS) clusters, partnering with SRE and Platform Engineering on deployments",
       "Implemented CI/CD pipelines via Azure Pipelines and GitHub Actions",
-      "Container orchestration with Docker and EKS; CI tooling including Jenkins and Harness",
+      "Containers with Docker and Helm; CI tooling including Azure DevOps and Jenkins",
     ],
     tools: ["Kubernetes", "Docker", "GitHub Actions", "Jenkins", "Linux"],
   },
@@ -31,7 +31,7 @@ export const skills = [
     title: "Programming & Scripting",
     points: [
       "Scripting automation solutions in Python and Bash for monitoring and infrastructure tasks",
-      "Built an MCP server and dtctl CLI in Go for AI-native Dynatrace interactions",
+      "Use Dynatrace's MCP server and dtctl CLI in AI-assisted observability workflows",
       "TypeScript/Next.js for web development; PowerShell for Windows Server automation",
     ],
     tools: ["Python", "Go", "TypeScript", "PowerShell", "Bash"],
@@ -46,7 +46,7 @@ export const experience = [
     duration: "Jan 2024 – Present",
     location: "Remote",
     description:
-      "Administered Dynatrace across 2000+ Linux/Windows hosts. Designed log ingestion pipelines using Dynatrace OpenPipeline and Splunk. Built CI/CD pipelines via Azure Pipelines and GitHub Actions. Engineered configuration drift detection with Monaco and Terraform. Managed Kubernetes across 10 clusters and 81 nodes. Pioneered AI-native observability tooling via MCP server and dtctl CLI.",
+      "Took a HIPAA-regulated estate of 2000+ hosts and 10 Kubernetes (AKS) clusters from near-zero visibility to full metrics, logs and traces with Dynatrace. Manage monitoring as code for ~50 teams in Terraform and Monaco, with drift checks, validation before production and rollback. Built availability SLOs on synthetic monitors across the member journey. Carry PagerDuty on-call, and partner with SRE and Platform Engineering on deployments.",
   },
   {
     title: "Observability Intern",
@@ -55,7 +55,7 @@ export const experience = [
     duration: "May 2023 – Jan 2024",
     location: "Remote",
     description:
-      "Performed gap analysis identifying monitoring blind spots; implemented 15+ new Splunk and Dynatrace dashboards. Automated Dynatrace Davis AI alert routing to stakeholders via Power Apps. Supported Tanium-based server provisioning with zero critical failures across 500+ deployments.",
+      "Ran a monitoring gap analysis and shipped 15+ Splunk and Dynatrace dashboards, reducing mean time to detect. Helped migrate monitoring from New Relic to Dynatrace across 2000+ hosts, keeping coverage through cutover.",
   },
   {
     title: "IT Support Specialist",
@@ -64,7 +64,7 @@ export const experience = [
     duration: "Apr 2022 – May 2023",
     location: "Columbia, MO",
     description:
-      "Provided enterprise IT support following ITIL incident management processes, maintaining 98% satisfaction across 2000+ tickets for 10,000+ users. Managed hardware lifecycle for 500+ devices; supported Windows Server and Office 365 with 99.5% service availability.",
+      "Provided ITIL-based IT support for 10,000+ users, with 98% satisfaction across 2000+ tickets and 99.5% availability for 500+ devices. Managed Active Directory accounts and Group Policy, supported Windows Server and Microsoft 365, and troubleshot DNS, DHCP and network connectivity.",
   },
 ];
 
